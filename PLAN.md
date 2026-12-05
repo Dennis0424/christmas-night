@@ -78,6 +78,10 @@ In the console, `__papercraft` reproduces any frame and measures the build:
   - `INTERIOR`, the room set at z ≈ 240, away from the village. Going in or out is a cut.
 
   Build inside your own zone and ask before moving one.
+- **The art** is generated (`art/BRIEF.md`):
+  - The sheets in `art/sheets/` are cut with `extract_cutouts.py` into `art/cutouts/<sheet>/`.
+  - Each cutout is mounted with `imageCard` (`rim: 0`, a mirrored or printed back), sized in world units and preloaded with a top-level await.
+  - `boy.cutout(path)` loads one.
 - **`play/controls.js`** handles exploration input:
   - Shift runs, Space jumps, E interacts, F throws, C swaps the camera;
   - a touch stick and buttons on touch screens;

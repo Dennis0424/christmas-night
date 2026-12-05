@@ -277,7 +277,7 @@ const camIn = (g) => { g.updateWorldMatrix(true, false); return g.worldToLocal(H
 const faceLens = (card, base, c, max = 0.9) => { let d = wrapA(Math.atan2(c.x, c.z) - base); if (d > Math.PI / 2) d -= Math.PI; else if (d < -Math.PI / 2) d += Math.PI;
   card.rotation.y = base + Math.max(-max, Math.min(max, d)); };
 /** An illustrated resident, `h` tall in the world: its front card, and for walkers a side card (drawn facing right, its
- *  mirrored back makes it face either way) shown instead whenever the lens sees the figure's side, as parts/boy-art.js
+ *  mirrored back makes it face either way) shown instead whenever the lens sees the figure's side, as parts/boy.js
  *  does. A figure with no side card turns its front card toward the lens (never edge-on). `sit` swaps in a sitting card
  *  on the sled (it prints its own sled). The side card stands a little lower, so it never pokes up past the front. */
 const imgLook = ({ front, side, sit, h }) => (body, { scale = 1 } = {}) => {

@@ -14,17 +14,17 @@
 // MOTION   everything rises on hinges; the story's camera; the boy walks, runs, jumps; Santa and fireworks overhead
 // LIFE     snowfall + big paper snowflakes, chimney smoke, hares, residents, twinkling lights, a flickering fire
 import { createLife } from 'papercraft/lib/paper-life.js';
+import { imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { H, C, rnd, reseed, between } from './parts/common.js';
 import { VILLAGE, inZone, pathDist, lotDist } from './parts/map.js';
 import { twinkle } from './parts/lights.js';
 import { printGround } from './parts/ground.js';
 import { printFirs, pine } from './parts/firs.js';
-import { K, gift, drift } from './parts/props.js';
+import { K, drift } from './parts/props.js';
 import { HOUSE, toWorld, buildHouse, animateHouse } from './parts/house.js';
 import { TREE, TREE_SCALE, buildTree } from './parts/tree.js';
 import { buildSnowman, animateSnowman } from './parts/snowman.js';
 import * as boy from './parts/boy.js';
-import { placeArtBoy } from './parts/boy-art.js';
 import * as santa from './parts/santa.js';
 import * as sky from './parts/sky.js';
 import * as village from './parts/village.js';
@@ -55,10 +55,9 @@ const place = (kind, x, z, o = {}) => { const [pts, paint] = K[kind](); mark(x, 
 const house = buildHouse(); { const [cx, cz] = toWorld(0, -HOUSE.d / 2); mark(cx, cz, 7.5); }
 const tree = buildTree(); mark(TREE[0], TREE[1], 6.2 * TREE_SCALE / 1.22);
 const snowman = buildSnowman(-1.2, -5.6); mark(-1.2, -5.6, 3);
-{ const k = TREE_SCALE / 1.22;                                                  // presents under the giant tree
-  [[C.red, C.gold], [C.blue, C.cream], [C.green, C.red], [C.gold, C.red], [C.cream, C.green]].forEach(([c, rb], i) => {
-    const [ox, oz, s] = [[-3.4, 2.7, 1], [-1.8, 3.5, 0.8], [0.3, 3.7, 1.05], [2, 3.1, 0.75], [3.4, 2.3, 0.95]][i], [pts, paint] = gift(c, rb, 1.2 + (i % 3) * 0.3, 1.0 + (i % 2) * 0.4);
-    H.popup(pts, paint, { x: TREE[0] + ox * k, z: TREE[1] + oz * k, scale: s * 1.15 * k, solid: 0.5 * k }); }); }
+{ const k = TREE_SCALE / 1.22, P = await Promise.all(['red', 'cream', 'blue', 'gold', 'striped'].map((c) => boy.cutout(`13-presents/present-${c}`)));   // presents under the giant tree
+  [[-3.4, 2.7, 1.5], [-1.8, 3.5, 1.15], [0.3, 3.7, 1.6], [2, 3.1, 1.1], [3.4, 2.3, 1.4]].forEach(([ox, oz, h], i) =>
+    H.popup(null, null, { node: imageCard(P[i], { height: h * k, paper: H.paper, back: 'mirror' }), height: h * k, x: TREE[0] + ox * k, z: TREE[1] + oz * k, yaw: (i - 2) * 0.12, solid: 0.5 * k })); }
 place('sled', -4.6, 0.6, { yaw: 0.35, scale: 1.1, solid: 0.5 });
 { const [x, z] = toWorld(7.4, -1.6); place('woodpile', x, z, { yaw: 0.15, scale: 1.2, solid: 0.45, keep: 2.4 }); }
 for (const [x, z] of [[6.8, -8.6], [-5.4, 1.9]]) { H.glowing(place('lamp', x, z, { scale: 1.15, solid: 0.3 }).group); H.lamp(x, 4.2, z + 0.4, 0.66, 10); }
@@ -68,7 +67,7 @@ for (const [x, z] of [[-17.2, -5.2], [-4.6, -10.4], [16.4, -6.4], [8.4, -12.4]])
 for (const [x, z] of [[15.6, -11.2], [-7.4, 2.9]]) place('rock', x, z, { keep: 2.4, solid: 0.45 });
 for (const [x, z] of [[-3, -13.4], [17.5, 2.6]]) { drift(x, z); mark(x, z, 4); }
 for (const [x, z] of [[13.2, 1.6], [-16.4, -9.6]]) LIFE.hares.push(place('hare', x, z, { yaw: 0, scale: 1.05 }));
-const hero = new URLSearchParams(location.search).has('artboy') ? await placeArtBoy() : boy.placeBoy();   // ?artboy: the generated art (art/BRIEF.md)
+const hero = boy.placeBoy();
 
 // ---- every other part and play module (each seeds its own random) -----------------------------------------------------
 const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score, boy];

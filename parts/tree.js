@@ -1,19 +1,24 @@
-// The big Christmas tree: a crossed fir with garlands, baubles, a gold star and twinkling bulbs.
-import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { H, C, D } from './common.js';
-import { fir, paintFir, bulbsOf } from './firs.js';
-import { addBulbs } from './lights.js';
+// The giant tree of the village square: the generated fir (art/sheets/11-trees.png, cell 3) as a slotted cross. Its
+// lights, gold baubles, garland and star glow at night through a glow mask read from the art's warm yellow inks.
+import { imageCard } from 'papercraft/lib/paperkit-3d.js';
+import { H } from './common.js';
+import { cutout } from './boy.js';
 import { ZONES } from './map.js';
 
 export const TREE = ZONES.square.tree, TREE_SCALE = 2.0;   // the giant tree of the village square
+const IMG = await cutout('11-trees/fir-giant');
+
+const glowMask = (img) => {                // white where the print is a warm yellow (bulbs, gold, the star), black elsewhere
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const on = p[i + 3] > 128 && p[i] > 200 && p[i + 1] > 160 && p[i + 2] < 140; p[i] = p[i + 1] = p[i + 2] = on ? 255 : 0; p[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+};
 
 export function buildTree() {
-  const F = fir(P2.rng(7), { w: 9.6, h: 12.6, tiers: 6 }), cy = F.h + 0.5;
-  const star = (R, r0) => Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r0 : R; return [Math.cos(a) * q, cy + Math.sin(a) * q]; });
-  const pts = P2.fromDrawing((g) => { D.poly(g, F.pts); D.rect(g, -0.2, F.h - 0.7, 0.4, 0.9); D.poly(g, star(1.05, 0.48)); }, { w: 10.6, h: cy + 1.2, name: 'christmas tree' });
-  const paint = paintFir(F, { fancy: true, extra: (P) => { P.layer(star(0.92, 0.42), C.gold, { lip: 1 }); P.glow((g) => D.poly(g, star(0.7, 0.32))); } });
-  const h = H.popup(pts, paint, { cross: true, x: TREE[0], z: TREE[1], scale: TREE_SCALE, sway: 0.08, solid: 2.6 * TREE_SCALE / 1.22 });
-  addBulbs(h.pivot.children[0].children[0], bulbsOf(F));
+  const height = 28, node = imageCard(IMG, { height, paper: H.paper, cross: true, back: 'mirror', glow: glowMask(IMG), glowColor: '#ffd27a' });
+  const h = H.popup(null, null, { node, height, x: TREE[0], z: TREE[1], sway: 0.08, solid: 2.6 * TREE_SCALE / 1.22 });
   H.glowing(h.group); H.lamp(TREE[0] - 0.5, 10, TREE[1] + 6, 0.8, 24);
   return h;
 }

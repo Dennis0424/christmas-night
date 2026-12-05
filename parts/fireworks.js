@@ -9,6 +9,7 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { H, THREE, TAU } from './common.js';
 import { MIDNIGHT, END } from '../story/timeline.js';
+import * as sound from '../audio/sound.js';
 
 const COL = { red: '#ff4b3e', green: '#46e08a', gold: '#ffc443', silver: '#eef3ff' };
 const PAL = [['red', 'gold'], ['green', 'silver'], ['gold'], ['silver', 'red'], ['green', 'gold'], ['red', 'silver'], ['gold', 'green'], ['silver']];
@@ -106,9 +107,13 @@ export function build(S) {
 
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1), cam = new THREE.Vector3();
 const ease = (u) => 1 - (1 - u) * (1 - u);
+let heard = 0;   // the clock at the last step: a launch or a burst the clock crosses is heard (audio/sound.js records it for the video)
 export function update(t) {
   now = t;
   const list = (mode() === 'story' ? story : exploreEvents(t)).concat(extra);
+  if (t < heard) heard = t;                                     // a restart: nothing to hear
+  for (const e of list) { if (e.rocket && heard < e.tb - RISE && e.tb - RISE <= t) sound.whistle(e.x, 1, e.z); if (heard < e.tb && e.tb <= t) sound.boom(e.x, e.y, e.z); }
+  heard = t;
   let nc = 0, ns = 0, nk = 0, np = 0, nh = 0; const flashes = [];
   cam.copy(H.camera.position);
   for (const e of list) {

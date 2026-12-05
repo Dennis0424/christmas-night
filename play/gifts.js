@@ -12,6 +12,7 @@ import { GIFT_SPOTS } from '../parts/map.js';
 import { interactable } from './controls.js';
 import * as santa from '../parts/santa.js';
 import * as fireworks from '../parts/fireworks.js';
+import * as sound from '../audio/sound.js';
 
 const KEY = 'christmas-night.gifts.v1', N = GIFT_SPOTS.length;
 const BIG = { x: 8, z: -51, w: 3.4, h: 2.6, yaw: -0.5 };                          // the big present in the square
@@ -86,7 +87,7 @@ function buildGifts() {
   });
 }
 function pick(g) {
-  state.found[g.i] = true; save();
+  state.found[g.i] = true; save(); sound.chime();
   H.fold(g.box, false); g.hideAt = clock + 1.2;
   sparkle.spawn([g.x, 1.3, g.z], { count: 18, speed: [0.7, 1.4], life: [0.8, 1.3] });
   swingT = clock; tag();
