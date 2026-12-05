@@ -1,14 +1,19 @@
 // The village (session C): ten box-fold houses on the LOTS (four prints, each shared by its lots), the square's
 // lanterns, benches and carol spot round the giant tree (scene.js builds the tree), the Christmas market's wooden huts
-// and open stands, the sled hill (nested snow sails) with a walkable sled run, street lamps and fences along the PATHS,
-// and chimney smoke. Everything stands from the story's first frame. The exports below are filled by build().
+// and the cutout stall and cart, the sled hill (nested snow sails) with a walkable sled run, street lamps and fences along the PATHS,
+// and chimney smoke. The street pieces (lamps, lanterns, benches, sleds, fences, signposts, the gingerbread stall and the
+// hot drinks cart) are cutouts from art sheet 14. Everything stands from the story's first frame. The exports below are
+// filled by build().
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { makeCard, boxFold } from 'papercraft/lib/paperkit-3d.js';
+import { makeCard, boxFold, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { H, C, D, SN, TAU, snowShade } from './common.js';
 import { LIGHTS, addBulbs } from './lights.js';
-import { K } from './props.js';
 import { ZONES, LOTS, PATHS, GIFT_SPOTS, inZone, pathDist } from './map.js';
+
+// the cutouts (art/cutouts/14-village-items, cut from art/sheets/14-village-items.png), loaded before build() runs
+const ART = Object.fromEntries(await Promise.all(['market-stall', 'street-lamp', 'pole-lantern', 'bench', 'sled', 'fence', 'signpost', 'drinks-cart'].map(async (n) => {
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error(`village: missing cutout ${n}.png`)); img.src = new URL(`../art/cutouts/14-village-items/${n}.png`, import.meta.url).href; }); return [n, img]; })));
 
 export const houses = [];    // { x, z, yaw, w, d, style, door: [x, z] just outside it, chimney: { object, offset } }
 export const lanterns = [];  // { x, z, y }: every lantern and street lamp (y = the lantern's height)
@@ -125,43 +130,47 @@ function buildHouses(smoke) {
   });
 }
 
-// ---- lanterns, benches, fences: one print each, stamped ----------------------------------------------------------------
-const lanternHead = (g, x, y) => { D.poly(g, [[x - 0.3, y], [x + 0.3, y], [x + 0.46, y + 1.0], [x - 0.46, y + 1.0]]); D.poly(g, [[x - 0.62, y + 0.95], [x + 0.62, y + 0.95], [x, y + 1.6]]); D.ell(g, x, y + 1.66, 0.11, 0.11); };
-const lanternPrint = (P, heads, postTop) => {
-  P.gradient('#3d3650', '#24202d', 0.3); P.felt(0.6);
-  const panes = (g) => { for (const [x, y] of heads) D.poly(g, [[x - 0.2, y + 0.1], [x + 0.2, y + 0.1], [x + 0.32, y + 0.88], [x - 0.32, y + 0.88]]); };
-  P.layer(panes, '#ffd27a', { lip: 0, shadow: 0.5 }); P.glow(panes);
-  P.layer((g) => { for (const [x, y] of heads) D.rect(g, x - 0.035, y + 0.1, 0.07, 0.8); }, IRON, { depth: 0.4 });
-  P.layer((g) => { for (const [x, y] of heads) { D.poly(g, [[x - 0.5, y + 1.08], [x + 0.5, y + 1.08], [x, y + 1.52]]); D.ell(g, x, y + 1.06, 0.62, 0.12); } }, C.snowHi, SN);
-  P.layer((g) => D.rect(g, -0.2, postTop - 0.75, 0.4, 0.16, 0.05), C.gold, { lip: 0.8, depth: 0.6 });
-  P.layer((g) => { for (const a of [-0.55, 0.55, 2.4, -2.4]) D.ell(g, Math.sin(a) * 0.2, 2.9 + Math.cos(a) * 0.14, 0.2, 0.09, a); }, C.green, { lip: 0.8, depth: 0.6 });   // holly
-  P.layer((g) => { D.ell(g, -0.18, 2.62, 0.2, 0.12, 0.5); D.ell(g, 0.18, 2.62, 0.2, 0.12, -0.5); D.rect(g, -0.2, 2.1, 0.11, 0.46, 0.03); D.rect(g, 0.09, 2.1, 0.11, 0.46, 0.03); }, C.red, { lip: 0.9, depth: 0.7 });
+// ---- the street pieces: one cutout card each, kept off the page; every repeat is a copy sharing its textures --------------
+const rcut = P2.rng(7302);   // the cutouts' small turns (their own stream: the hill's shapes stay as they were)
+const litMask = (img, [x0, y0, x1, y1], test) => {   // white where the art is lit: test(r, g, b) inside a box (fractions of the art)
+  const c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h), p = d.data;
+  for (let i = 0; i < w * h; i++) { const x = (i % w) / w, y = Math.floor(i / w) / h, on = p[i * 4 + 3] > 128 && x >= x0 && x <= x1 && y >= y0 && y <= y1 && test(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = on ? 255 : 0; p[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
 };
-const LAMP_PTS = P2.fromDrawing((g) => { D.rect(g, -0.44, 0, 0.88, 0.32, 0.08); D.rect(g, -0.26, 0.25, 0.52, 0.55, 0.06); D.rect(g, -0.12, 0.6, 0.24, 4.0); D.rect(g, -0.3, 4.4, 0.6, 0.2, 0.05); lanternHead(g, 0, 4.55); }, { w: 1.6, h: 6.4, name: 'street lamp' });
-const SQ_PTS = P2.fromDrawing((g) => { D.rect(g, -0.5, 0, 1.0, 0.36, 0.08); D.rect(g, -0.3, 0.3, 0.6, 0.7, 0.06); D.rect(g, -0.14, 0.9, 0.28, 4.6);
-  g.lineWidth = 0.2; g.beginPath(); g.moveTo(-1.15, 5.15); g.quadraticCurveTo(0, 5.75, 1.15, 5.15); g.stroke(); for (const s of [-1, 1]) { D.rect(g, s * 1.15 - 0.06, 4.2, 0.12, 1.0); lanternHead(g, s * 1.15, 3.3); } lanternHead(g, 0, 5.4); }, { w: 3.9, h: 7.3, name: 'square lantern' });
-const BENCH = P2.drawnPiece((g, ink) => {
-  g.fillStyle = ink(IRON); for (const s of [-1, 1]) { D.rect(g, s * 1.62 - 0.12, 0, 0.24, 1.75, 0.06); D.rect(g, s * 1.62 - 0.28, 0.98, 0.56, 0.16, 0.06); }
-  g.fillStyle = ink(WOOD); D.rect(g, -1.55, 1.12, 3.1, 0.62, 0.08); D.rect(g, -1.66, 0.66, 3.32, 0.26, 0.06);
-  g.fillStyle = ink(WOOD_D, 'print'); D.rect(g, -1.5, 1.41, 3.0, 0.05);
-  g.fillStyle = ink(C.snowHi); D.rect(g, -1.35, 0.88, 2.4, 0.16, 0.08); D.rect(g, -1.45, 1.68, 2.6, 0.16, 0.08);
-}, { w: 3.9, h: 2.0, name: 'bench' });
-const glowList = (mats) => { const o = new THREE.Object3D(); o.userData.setGlow = (v) => { for (const m of mats) if (m.emissiveMap) m.emissiveIntensity = v; }; H.glowing(o); };
-let LAMP, SQUARE, BENCH_M, FENCE, SLED;
-function prints() {
-  LAMP = H.printed(LAMP_PTS, (P) => lanternPrint(P, [[0, 4.55]], 4.4), { cross: true }); glowList(LAMP);
-  SQUARE = H.printed(SQ_PTS, (P) => lanternPrint(P, [[-1.15, 3.3], [1.15, 3.3], [0, 5.4]], 5.4), { cross: true }); glowList(SQUARE);
-  BENCH_M = H.printed(...BENCH);
-  FENCE = K.fence(); FENCE.push(H.printed(...FENCE));
-  SLED = K.sled(); SLED.push(H.printed(...SLED));
+const CUT = {}, wOf = (n) => CUT[n].userData.card.width;
+function prints() {   // heights in world units (the boy is 3.6); widths follow the art
+  CUT['street-lamp'] = imageCard(ART['street-lamp'], { height: 6.0, paper: H.paper, rim: 0, back: 'mirror', cross: true, glow: litMask(ART['street-lamp'], [0.1, 0.15, 0.9, 0.42], (r, g, b) => r > 200 && g > 140 && b < 120) });
+  CUT['pole-lantern'] = imageCard(ART['pole-lantern'], { height: 6.4, paper: H.paper, rim: 0, back: 'mirror', glow: litMask(ART['pole-lantern'], [0.6, 0.28, 0.98, 0.64], (r, g, b) => r + g + b > 450) });
+  H.glowing(CUT['street-lamp']); H.glowing(CUT['pole-lantern']);   // the copies share these materials: the mood lights them all
+  for (const [n, height] of [['bench', 2.2], ['sled', 1.2], ['fence', 2.2], ['signpost', 4.2], ['market-stall', 5.2], ['drinks-cart', 4.4]]) CUT[n] = imageCard(ART[n], { height, paper: H.paper, rim: 0, back: 'mirror' });
 }
-const streetLamp = (x, z, { square = false, light = 0 } = {}) => {
-  H.popup(square ? SQ_PTS : LAMP_PTS, null, { materials: square ? SQUARE : LAMP, cross: true, x, z, solid: 0.35 });
-  const y = square ? 4.0 : 5.1; lanterns.push({ x, z, y });
-  if (light) H.lamp(x, y, z + 0.4, light, 14);
+function copyOf(n) {
+  const T = CUT[n], c = T.clone(), src = [], dst = [];
+  T.traverse((o) => src.push(o)); c.traverse((o) => dst.push(o));
+  src.forEach((o, i) => { dst[i].customDepthMaterial = o.customDepthMaterial; });   // clone() drops the shadow cut to the silhouette
+  c.userData = { card: T.userData.card };
+  if (T.userData.follow) c.userData.follow = (p) => { T.userData.follow(p); c.children[1].rotation.y = T.children[1].rotation.y; c.children[2].rotation.y = T.children[2].rotation.y; };
+  return c;
+}
+// a cutout standing at (x, z); wall: r blocks the walk along its width (a bench, a fence, a counter)
+const cutout = (n, x, z, yaw, { wall = 0, ...o } = {}) => {
+  const h = H.popup(null, null, { node: copyOf(n), height: CUT[n].userData.card.height, x, z, yaw, sight: false, ...o });
+  if (wall) { const s = wOf(n) / 2 - wall, [ax, az] = at(x, z, yaw, -s, 0), [bx, bz] = at(x, z, yaw, s, 0); H.walk.wall(ax, az, bx, bz, { r: wall, name: n }); }
+  return h;
 };
-const bench = (x, z) => H.popup(BENCH[0], null, { materials: BENCH_M, x, z, solid: 0.55 });
-const fence = (x, z, yaw) => { H.popup(FENCE[0], null, { materials: FENCE[2], x, z, yaw }); const [ax, az] = at(x, z, yaw, -2.5, 0), [bx, bz] = at(x, z, yaw, 2.5, 0); H.walk.wall(ax, az, bx, bz, { r: 0.35, name: 'fence' }); };
+const streetLamp = (x, z, { square = false, light = 0 } = {}) => {
+  if (square) {    // a paper lantern hanging off a post: the post blocks, the lantern (right of it in the art) is the light
+    const yaw = (rcut() - 0.5) * 0.4, w = wOf('pole-lantern'), [lx, lz] = at(x, z, yaw, 0.28 * w, 0), [px, pz] = at(x, z, yaw, -0.3 * w, 0), y = 6.4 * 0.55;
+    cutout('pole-lantern', x, z, yaw); H.walk.solid(px, pz, 0.35);
+    lanterns.push({ x: lx, z: lz, y }); if (light) H.lamp(lx, y, lz + 0.4, light, 14);
+  } else {         // its panes sit 29% down the art
+    const y = 6.0 * 0.71; cutout('street-lamp', x, z, 0.4 + (rcut() - 0.5) * 0.3, { solid: 0.35 });
+    lanterns.push({ x, z, y }); if (light) H.lamp(x, y, z + 0.4, light, 14);
+  }
+};
+const bench = (x, z) => cutout('bench', x, z, (rcut() - 0.5) * 0.5, { wall: 0.45 });
+const fence = (x, z, yaw) => cutout('fence', x, z, yaw, { wall: 0.35 });
 
 // ---- the square: lanterns round the tree, benches, the carol spot --------------------------------------------------------
 const NOTE = (g, x, y, s = 1) => { D.ell(g, x, y, 0.17 * s, 0.12 * s, -0.4); D.rect(g, x + 0.12 * s, y, 0.06 * s, 0.6 * s); D.rect(g, x + 0.12 * s, y + 0.48 * s, 0.26 * s, 0.1 * s, 0.03); };
@@ -181,7 +190,7 @@ function buildSquare() {
   }, { w: 2.6, h: 3.9, name: 'music stand' }), { x: sx, z: sz, solid: 0.5 });
 }
 
-// ---- the market: four wooden huts (box folds with a counter opening) and two open stands ------------------------------------
+// ---- the market: four wooden huts (box folds with a counter opening), the gingerbread stall and the drinks cart (cutouts) ---
 const goodsArt = {
   gingerbread: (g, x, y, s = 1) => { g.fillStyle = '#a8622f'; D.ell(g, x, y + 0.62 * s, 0.18 * s, 0.18 * s); D.ell(g, x, y + 0.28 * s, 0.2 * s, 0.26 * s); D.ell(g, x - 0.22 * s, y + 0.38 * s, 0.17 * s, 0.07 * s, 0.4); D.ell(g, x + 0.22 * s, y + 0.38 * s, 0.17 * s, 0.07 * s, -0.4);
     D.ell(g, x - 0.1 * s, y + 0.06 * s, 0.07 * s, 0.14 * s); D.ell(g, x + 0.1 * s, y + 0.06 * s, 0.07 * s, 0.14 * s); g.fillStyle = '#f4ead6'; for (const dy of [0.2, 0.34]) D.ell(g, x, y + dy * s, 0.035 * s, 0.035 * s); g.fillStyle = C.red; D.rect(g, x - 0.1 * s, y + 0.45 * s, 0.2 * s, 0.05 * s); },
@@ -189,8 +198,6 @@ const goodsArt = {
     g.strokeStyle = '#f4ead6'; g.lineWidth = 0.035 * s; g.beginPath(); g.arc(x, y + 0.12 * s, 0.13 * s, 0, TAU); g.stroke(); },
   bauble: (g, x, y, s = 1, c = C.red) => { g.fillStyle = c; D.ell(g, x, y + 0.2 * s, 0.2 * s, 0.2 * s); g.fillStyle = C.gold; D.rect(g, x - 0.06 * s, y + 0.37 * s, 0.12 * s, 0.08 * s); g.fillStyle = 'rgba(255,255,255,0.7)'; D.ell(g, x - 0.07 * s, y + 0.26 * s, 0.05 * s, 0.035 * s, -0.6); },
   candle: (g, x, y, s = 1, c = C.cream) => { g.fillStyle = c; D.rect(g, x - 0.09 * s, y, 0.18 * s, 0.5 * s, 0.03); g.fillStyle = '#ffc45a'; D.ell(g, x, y + 0.6 * s, 0.06 * s, 0.1 * s); },
-  mug: (g, x, y, s = 1, c = C.red) => { g.fillStyle = c; D.rect(g, x - 0.17 * s, y, 0.34 * s, 0.36 * s, 0.05); g.strokeStyle = c; g.lineWidth = 0.06 * s; g.beginPath(); g.arc(x + 0.19 * s, y + 0.18 * s, 0.09 * s, -1.4, 1.4); g.stroke();
-    g.fillStyle = '#f4ead6'; D.rect(g, x - 0.17 * s, y + 0.26 * s, 0.34 * s, 0.1 * s, 0.03); g.fillStyle = '#6b3a22'; D.ell(g, x, y + 0.36 * s, 0.15 * s, 0.04 * s); },
   cane: (g, x, y, s = 1) => { g.strokeStyle = '#f4ead6'; g.lineWidth = 0.09 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 0.5 * s); g.arc(x + 0.12 * s, y + 0.5 * s, 0.12 * s, Math.PI, 0, true); g.stroke(); g.strokeStyle = C.red; g.lineWidth = 0.04 * s; g.beginPath(); for (let k = 0; k < 4; k++) { g.moveTo(x - 0.05 * s, y + k * 0.13 * s); g.lineTo(x + 0.05 * s, y + (k * 0.13 + 0.06) * s); } g.stroke(); },
 };
 const GOODS = {   // what each kind lays on its two shelves and hangs along the top, and its sign
@@ -198,7 +205,6 @@ const GOODS = {   // what each kind lays on its two shelves and hangs along the 
   ornaments: { shelf: (g, x, y, i) => goodsArt.bauble(g, x, y, 1.1, [C.red, C.gold, C.blue, C.green][i % 4]), hang: (g, x, y, i) => goodsArt.bauble(g, x, y - 0.4, 0.9, [C.gold, C.red, C.blue][i % 3]), sign: (g) => goodsArt.bauble(g, 0, -0.3, 1.4, C.red), awning: [C.green, C.cream] },
   candles: { shelf: (g, x, y, i) => goodsArt.candle(g, x, y, 1.1, [C.cream, C.red, C.gold][i % 3]), hang: (g, x, y, i) => { g.fillStyle = C.gold; const st = Array.from({ length: 10 }, (_, k) => { const a = Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? 0.1 : 0.24; return [x + Math.cos(a) * q, y - 0.35 + Math.sin(a) * q]; }); D.poly(g, st); }, sign: (g) => goodsArt.candle(g, 0, -0.35, 1.2, C.red), awning: [C.blue, C.cream] },
   sweets: { shelf: (g, x, y, i) => (i % 2 ? goodsArt.cane : goodsArt.bauble)(g, x, y, 1.1, C.red), hang: (g, x, y, i) => goodsArt.cane(g, x, y - 0.6, 0.9), sign: (g) => goodsArt.cane(g, -0.08, -0.36, 1.1), awning: [C.red, C.cream] },
-  'hot chocolate': { shelf: (g, x, y, i) => goodsArt.mug(g, x, y, 1.1, [C.red, C.cream, C.green][i % 3]), sign: (g) => goodsArt.mug(g, -0.05, -0.22, 1.2), awning: [C.red, C.cream] },
 };
 const HUT = { w: 5.2, d: 3.4, wallH: 4.2, roofH: 1.7, ox: 2.0, oy0: 1.2, oy1: 2.85 };
 const hutHole = [[-HUT.ox, HUT.oy0], [HUT.ox, HUT.oy0], [HUT.ox, HUT.oy1], [-HUT.ox, HUT.oy1]];
@@ -233,36 +239,20 @@ function hut(x, z, yaw, goods, k) {
   const aw = makeCard(awningPts(HUT.w - 0.4, 0.85), { ...H.cardOpts(x, z), paint: awningPaint(G.awning), folds: [] }); aw.position.set(0, HUT.oy1 + 0.1, 0.12); aw.rotation.x = -1.05; g.add(aw);
   addBulbs(aw, Array.from({ length: 9 }, (_, i) => [-2.2 + i * 0.55, -0.55, LIGHTS[(i + k) % LIGHTS.length]]), { size: 0.12 });
   const ledge = makeCard(P2.shape.rect(2 * HUT.ox + 0.6, 0.6), { ...H.cardOpts(x, z), paint: (P) => planks(P, false) }); ledge.rotation.x = -Math.PI / 2; ledge.position.set(0, HUT.oy0 - 0.06, 0.62); g.add(ledge);
-  const row = (g2) => { for (let i = 0; i < 6; i++) G.shelf(g2, -1.55 + i * 0.62, 0, i); };   // the wares laid out on the counter
-  const wares = makeCard(P2.fromDrawing(row, { w: 4.6, h: 1.1, name: 'wares' }), { ...H.cardOpts(x, z), paint: (P) => { P.fill(WOOD_D); P.layer(row, C.ink, { depth: 0.5 }); } }); wares.position.set(0, HUT.oy0 - 0.04, 0.32); g.add(wares);
+  const row = (g2) => { D.rect(g2, -2.0, 0, 4.0, 0.3, 0.06); for (let i = 0; i < 6; i++) G.shelf(g2, -1.55 + i * 0.62, 0.25, i); };   // the wares laid out on a tray on the counter (one piece)
+  const wares = makeCard(P2.fromDrawing(row, { w: 4.6, h: 1.4, name: 'wares' }), { ...H.cardOpts(x, z), paint: (P) => { P.fill(WOOD_D); P.layer(row, C.ink, { depth: 0.5 }); } }); wares.position.set(0, HUT.oy0 - 0.04, 0.32); g.add(wares);
   const h = H.popup(null, null, { node: g, height: HUT.wallH + HUT.roofH, x, z, yaw, level: true }); H.glowing(h.group);
   blockBox(x, z, yaw, HUT.w, HUT.d, 0.5);
   stalls.push({ x, z, yaw, goods, front: at(x, z, yaw, 0, 2.2) });
 }
-function stand(x, z, yaw, goods, steam) {                 // an open stand: a counter card with its wares, a striped canopy on posts behind
-  const G = GOODS[goods], [c0, c1] = G.awning;
-  const hot = goods === 'hot chocolate', wares = (g) => { for (let i = 0; i < 4; i++) G.shelf(g, (hot ? 0.35 : -0.9) + i * (hot ? 0.48 : 0.62), 1.66, i); };
-  const counter = P2.fromDrawing((g) => { D.rect(g, -2.1, 0, 4.2, 1.7, 0.06); if (hot) { D.rect(g, -1.5, 1.6, 1.2, 1.0, 0.12); D.rect(g, -1.62, 2.5, 1.44, 0.2, 0.08); } wares(g); }, { w: 4.6, h: 2.9, name: 'stand counter' });
-  const ch = H.popup(counter, (P) => { planks(P); signBoard(P, G, 0.55);
-    if (hot) { P.layer((g) => { D.rect(g, -1.5, 1.66, 1.2, 0.94, 0.12); }, '#b8683a', { lip: 0.9 }); P.layer((g) => D.rect(g, -1.62, 2.5, 1.44, 0.2, 0.08), '#7a3f22', { lip: 0.8 }); }
-    P.layer(wares, C.ink, { depth: 0.5 });
-    garland(P, -2.1, 2.1, 1.62, 0.24, 3); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 8 }); }, { x, z, yaw, solid: 0 });
-  const [bx, bz] = at(x, z, yaw, 0, -1.5);
-  const canopy = P2.fromDrawing((g) => { for (const s of [-1, 1]) D.rect(g, s * 2.0 - 0.14, 0, 0.28, 3.3); D.rect(g, -2.4, 3.0, 4.8, 0.9, 0.1); for (let i = 0; i < 8; i++) D.ell(g, -2.1 + i * 0.6, 3.0, 0.3, 0.22); D.rect(g, -0.04, 2.3, 0.08, 0.8); lanternHead(g, 0, 1.6); }, { w: 5.2, h: 4.2, name: 'stand canopy' });
-  const cp = H.popup(canopy, (P) => { const { box } = P; P.fill(c1); P.felt(0.6);
-    P.layer((g) => { for (const s of [-1, 1]) D.rect(g, s * 2.0 - 0.14, -0.2, 0.28, 3.3); }, WOOD, { lip: 0.7 });
-    P.layer((g) => { for (let i = 0; i < 8; i += 2) { D.rect(g, -2.4 + i * 0.6, 2.75, 0.6, 1.2); } }, c0, { lip: 0.6 });
-    P.layer((g) => D.rect(g, box.x0 - 0.2, 3.72, box.w + 0.4, 0.4, 0.15), C.snowHi, SN);
-    P.layer((g) => { D.rect(g, -0.04, 2.2, 0.08, 0.9); }, IRON); P.layer((g) => D.poly(g, [[-0.2, 1.7], [0.2, 1.7], [0.32, 2.48], [-0.32, 2.48]]), '#ffd27a', { lip: 0 }); P.glow((g) => D.poly(g, [[-0.2, 1.7], [0.2, 1.7], [0.32, 2.48], [-0.32, 2.48]])); }, { x: bx, z: bz, yaw });
-  H.glowing(cp.group);
-  const [ax, az] = at(x, z, yaw, -2.1, 0), [ex, ez] = at(x, z, yaw, 2.1, 0); H.walk.wall(ax, az, ex, ez, { r: 0.4, name: 'stand' });
-  for (const s of [-1, 1]) { const [px, pz] = at(bx, bz, yaw, s * 2.0, 0); H.walk.solid(px, pz, 0.35); }
+function stand(n, x, z, yaw, goods, steam = null) {     // a cutout stall or cart: its counter blocks the walk, a buyer stands in front
+  const h = cutout(n, x, z, yaw, { wall: 0.5, sight: true });
   stalls.push({ x, z, yaw, goods, front: at(x, z, yaw, 0, 1.4) });
-  if (hot) steam.push({ object: ch.pivot.children[0], offset: [-0.9, 2.75, 0.1] });
+  if (steam) steam.push({ object: h.pivot.children[0], offset: [-0.23 * wOf(n), 0.8 * CUT[n].userData.card.height, 0.1] });   // the pot, left on the cart
 }
 function buildMarket(steam) {
   [['gingerbread', 23], ['ornaments', 30], ['candles', 37], ['sweets', 44]].forEach(([goods, x], k) => hut(x, -63, (37 - x) * 0.012, goods, k));
-  stand(30.5, -55.4, 0.08, 'hot chocolate', steam); stand(43.5, -55.6, -0.1, 'gingerbread', steam);
+  stand('drinks-cart', 30.5, -55.4, 0.08, 'hot chocolate', steam); stand('market-stall', 43.5, -55.6, -0.1, 'gingerbread');
   for (const [x, z, L] of [[18.8, -63.5, 0.65], [48.5, -64.5], [24.5, -55.2], [37, -55.2, 0.65], [50, -55.5]]) streetLamp(x, z, { light: L || 0 });
 }
 
@@ -319,7 +309,7 @@ function buildHill() {
   const node = sledRun(); H.popup(null, null, { node, height: RUN.h, x: RUN.x, z: RUN.z, yaw: RUN.yaw, self: true }); H.walk.add(node);
   for (const s of [-1, 1]) { const [ax, az] = at(RUN.x, RUN.z, RUN.yaw, s * (RUN.w / 2 + 0.1), 0.2), [bx, bz] = at(RUN.x, RUN.z, RUN.yaw, s * (RUN.w / 2 + 0.1), -RUN.run); H.walk.wall(ax, az, bx, bz, { r: 0.3, name: 'sled run' }); }
   for (let i = 0; i <= 10; i++) { const t = i / 10, [x, z] = at(RUN.x, RUN.z, RUN.yaw, 0, -RUN.run * (1 - t)); slope.push([+x.toFixed(2), +(RUN.h * (1 - t) + 0.1).toFixed(2), +z.toFixed(2)]); }
-  for (const [x, z] of [[-31.2, -86.6], [-41, -82.8]]) H.popup(SLED[0], null, { materials: SLED[2], x, z, solid: 0.5 });
+  for (const [x, z] of [[-31.2, -86.6], [-41, -82.8]]) cutout('sled', x, z, (rcut() - 0.5) * 0.6, { wall: 0.4 });
   streetLamp(-29.5, -88.5);
 }
 
@@ -327,9 +317,9 @@ function buildHill() {
 function buildPaths() {
   const ok = (x, z, m, gap = 5) => !inZone(x, z, 1.5) && !BOXES.some((b) => inBox(b, x, z, m)) && pathDist(x, z) > 2.2 && GIFT_SPOTS.every(([gx, gz]) => Math.hypot(x - gx, z - gz) > 2.5)
     && lanterns.every((L) => Math.hypot(x - L.x, z - L.z) > gap) && z < 12;
-  const fences = [];
+  const fences = [], FW = wOf('fence');
   for (const h of houses) {                                  // a garden fence off the front corner away from the door
-    const st = STYLES[h.style], side = st.doorX <= 0 ? 1 : -1, [x, z] = at(h.x, h.z, h.yaw, side * (st.w / 2 + 3.0), -1.0), [ex, ez] = at(h.x, h.z, h.yaw, side * (st.w / 2 + 5.6), -1.0);
+    const st = STYLES[h.style], side = st.doorX <= 0 ? 1 : -1, [x, z] = at(h.x, h.z, h.yaw, side * (st.w / 2 + 0.6 + FW / 2), -1.0), [ex, ez] = at(h.x, h.z, h.yaw, side * (st.w / 2 + 0.7 + FW), -1.0);
     if (ok(x, z, 0, 2.8) && ok(ex, ez, 0, 2.8)) { fence(x, z, h.yaw); fences.push([x, z]); }
   }
   for (const [name, p] of Object.entries(PATHS)) {
@@ -338,13 +328,20 @@ function buildPaths() {
       const [ax, az] = p[i - 1], [bx, bz] = p[i], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
       for (; nextLamp < s + L; nextLamp += 11) { const u = nextLamp - s, x = ax + tx * u - tz * 2.8 * side, z = az + tz * u + tx * 2.8 * side; if (ok(x, z, 1.2)) { streetLamp(x, z); side = -side; } }
       if (Math.abs(tz) < 0.55) for (; nextFence < s + L - 6; nextFence += 7) {   // fences only along paths that run across the view (never edge-on)
-        const u = nextFence - s, fit = (fs) => { const x = ax + tx * u - tz * 2.9 * fs, z = az + tz * u + tx * 2.9 * fs; return ok(x, z, 2.5, 2.8) && ok(x + tx * 5.1, z + tz * 5.1, 2.5, 2.8) ? [x, z] : null; };
+        const u = nextFence - s, fit = (fs) => { const x = ax + tx * u - tz * 2.9 * fs, z = az + tz * u + tx * 2.9 * fs; return ok(x, z, 2.5, 2.8) && ok(x + tx * FW, z + tz * FW, 2.5, 2.8) ? [x, z] : null; };
         const xz = fit(1) || fit(-1); if (!xz || fences.some(([fx, fz]) => Math.hypot(xz[0] - fx, xz[1] - fz) < 14)) continue;
         const [x, z] = xz;
         let yaw = Math.atan2(-tz, tx); if (Math.cos(yaw) < 0) yaw += Math.PI;
-        fence(x, z, yaw); fence(x + tx * 5.1, z + tz * 5.1, yaw); fences.push([x, z]);
+        fence(x, z, yaw); fence(x + tx * FW, z + tz * FW, yaw); fences.push([x, z]);
       } else nextFence = Math.max(nextFence, s + L);
       s += L;
+    }
+  }
+  for (const name of ['rink', 'market', 'playground', 'sledHill', 'wishing']) {   // a signpost a few steps along each branch
+    const [[ax, az], [bx, bz]] = PATHS[name], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
+    for (const fs of [1, -1]) {
+      const x = ax + tx * 3.5 - tz * 2.6 * fs, z = az + tz * 3.5 + tx * 2.6 * fs;
+      if (ok(x, z, 1, 3) && fences.every(([fx, fz]) => Math.hypot(x - fx, z - fz) > 4)) { cutout('signpost', x, z, (rcut() - 0.5) * 0.5, { solid: 0.35 }); break; }
     }
   }
 }
