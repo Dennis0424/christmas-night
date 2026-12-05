@@ -1,17 +1,22 @@
-// The boy ("me"): full-body cards for standing and walking in either outfit, and a jointed paper doll for scripted
-// gestures (typing, carrying, sitting with a mug, looking up, waving). Both use the same paper hinge.
+// The boy ("me"): full-body cards for walking and gestures, with a jointed paper doll for views without a print.
+// Both use the same paper hinge.
 //   pose(name, { look, face })   name: stand | walk | type | turn | sit | mug | cocoa | carry | tree | lookUp | reach | wave
 //                                look: head tilt (rad, negative = up); face: a world yaw to turn him to (null = his heading)
+//                                seat: the height of what he sits on (world units, seated poses; default the chair and sofa)
 //                                the seated ones (type, turn, sit, mug) are for the jumper: the coat's skirt would cross his legs
 //   outfit('indoor' | 'outdoor')
 //   carry(node | null)           put a construction in his hand at his side (the indoor tree), null drops it
+//   skate(on, gliding)           wear skates on the rink and switch to the glide print after a push
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { H, C, D, THREE } from './common.js';
 import { INTERIOR } from './map.js';
 
 export const HERO_AT = INTERIOR.start;   // the story opens with him at his desk
-const BOY_HEIGHT = 3.1, STEP_LENGTH = 1.2;
+const BOY_HEIGHT = 3.1, STEP_LENGTH = 1.2, HERO_SCALE = 1.25;
+// seated prints: where his seat is, as a share of the print's height up from his soles; the print is lifted so that
+// line rests on the seat (a chair or the sofa ~1.2 high in the world), and his feet hang the way a child's do
+const SEAT_LINE = { 'type-back': 0.22, 'type-side': 0.2, 'turn-side': 0.18, 'sit-front': 0.22, 'mug-front': 0.18, 'mug-lookup': 0.18, 'mug-side': 0.08 }, SEAT_Y = 1.2;
 // text in a print: the print's y runs up, so flip it back for the glyphs (size in shape units)
 export function printText(g, s, x, y, size, color, { font = 'Georgia, serif', weight = '', align = 'center', italic = false } = {}) {
   g.save(); g.translate(x, y); g.scale(0.01, -0.01); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
@@ -31,6 +36,8 @@ const WALK_FRAMES = {
 };
 const BODY_FRAMES = ['stand-front', 'stand-side', 'stand-back', ...new Set(WALK_FRAMES.side)];
 const FRONT_BACK_FRAMES = [...WALK_FRAMES.front, ...WALK_FRAMES.back];
+const CARRY_FRAMES = ['box', 'tree'].flatMap((prop) => ['stand', ...STEP_PHASES.slice(0, 3)].map((phase) => `${prop}-${phase}`));
+const SKATE_FRAMES = ['skate-front', 'skate-push', 'skate-glide', 'skate-back'];
 const SHEETS = {
   outdoor: ['01-boy-outdoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg', 'scarf-end']],
   indoor: ['02-boy-indoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg-side', 'leg-front']],
@@ -39,6 +46,12 @@ const SHEETS = {
   outdoorFrontBack: ['01-boy-outdoor-front-back-walk', FRONT_BACK_FRAMES],
   // The indoor walk-back-return cutout comes from 02-boy-indoor-front-back-walk-alternate.png.
   indoorFrontBack: ['02-boy-indoor-front-back-walk', FRONT_BACK_FRAMES],
+  outdoorCocoa: ['01-boy-outdoor-cocoa-poses', BODY_FRAMES],
+  outdoorCocoaFrontBack: ['01-boy-outdoor-cocoa-front-back-walk', FRONT_BACK_FRAMES],
+  outdoorSkate: ['01-boy-outdoor-skate', SKATE_FRAMES],
+  indoorDesk: ['02-boy-indoor-desk', ['type-back', 'type-side', 'turn-side', 'sit-front']],
+  indoorCarry: ['02-boy-indoor-carry', CARRY_FRAMES],
+  indoorGestures: ['02-boy-indoor-gestures', ['mug-front', 'mug-lookup', 'mug-side', 'reach-back', 'reach-side', 'look-up']],
 };
 const IMG = Object.fromEntries(Object.keys(SHEETS).map((name) => [name, {}]));
 await Promise.all([...Object.entries(SHEETS).flatMap(([o, [dir, names]]) => names.map(async (n) => { IMG[o][n] = await cutout(`${dir}/${n}`); })),
@@ -120,14 +133,25 @@ function fullBodyFigure(body, outfit, height) {
   group.name = `${outfit} boy poses`;
   body.add(group);
   const prints = { ...IMG[`${outfit}Poses`], ...IMG[`${outfit}FrontBack`] };
+  if (outfit === 'outdoor') {
+    for (const [name, img] of Object.entries({ ...IMG.outdoorCocoa, ...IMG.outdoorCocoaFrontBack })) prints[`cocoa-${name}`] = img;
+    Object.assign(prints, IMG.outdoorSkate);
+  } else {
+    Object.assign(prints, IMG.indoorDesk, IMG.indoorCarry, IMG.indoorGestures);
+  }
   const poses = Object.fromEntries(Object.entries(prints).map(([name, img]) => {
     const { rows, x0, x1, y0, y1 } = outline(img);
-    const scale = height / (y1 - y0 + 1);
-    // Align the centre of the face and the soles. The loose scarf can extend the bounds.
+    const seated = /^(type-|turn-|sit-|mug-)/.test(name);
+    const tree = name.startsWith('tree-');
+    // Match the boy's standing proportions. A seated print is shorter, and the fir tip stands above his hair.
+    const scale = height * (seated ? 0.82 : tree ? 1.075 : 1) / (y1 - y0 + 1);
     const [left, right] = rows[y0 + Math.round((y1 - y0) * 0.3)] || [x0, x1];
+    // The tree and raised arm extend the outline past his face.
+    const centre = tree || name.startsWith('reach-') ? x0 + (x1 - x0) * 0.33 : (left + right) / 2;
     const m = print(img, { s: scale });
     m.name = name;
-    m.position.set((img.width - left - right - 1) * scale / 2, -(img.height - y1 - 1) * scale, 0);
+    m.position.set(((img.width - 1) / 2 - centre) * scale, -(img.height - y1 - 1) * scale, 0);
+    if (SEAT_LINE[name] != null) m.userData.seatAt = SEAT_LINE[name] * (y1 - y0 + 1) * scale;
     m.visible = false;
     group.add(m);
     return [name, m];
@@ -198,27 +222,55 @@ const heroDoll = () => {
 // swung toward the camera, the scarf end, a prop) is hidden too
 const EDGE = [0.15, 0.2], eye = new THREE.Vector3(), at = new THREE.Vector3(), nrm = new THREE.Vector3();
 
-function showFullBodyPose({ group, poses }, camera) {
-  const view = doll.side ? 'side' : camera.z >= 0 ? 'front' : 'back';
-  const walk = WALK_FRAMES[view];
-  const frame = Math.round(doll.walked * 2 / STEP_LENGTH) % walk.length;
-  const name = doll.gait > 0.16 ? walk[frame] : `stand-${view}`;
-  const yaw = doll.side ? PROFILE : camera.z >= 0 ? 0 : Math.PI;
+function fullBodyPose(view) {
+  const moving = doll.gait > 0.16;
+  const stride = Math.round(doll.walked * 2 / STEP_LENGTH) % STEP_PHASES.length;
+  const walk = moving ? WALK_FRAMES[view][stride] : `stand-${view}`;
+  if (doll.outfit === 'outdoor' && skating) {
+    return view === 'side' ? (moving ? skating : 'skate-glide') : `skate-${view}`;
+  }
+  if ((want === POSES.stand || want === POSES.walk) && wantLook == null) return walk;
+  if (doll.outfit === 'outdoor') return want === POSES.cocoa ? `cocoa-${walk}` : null;
+  switch (want) {
+    case POSES.type: return view !== 'front' ? `type-${view}` : null;
+    case POSES.turn: return { side: 'turn-side', front: 'sit-front' }[view];
+    case POSES.sit: return view === 'front' ? 'sit-front' : null;
+    case POSES.carry:
+    case POSES.tree: {
+      if (view !== 'side') return null;
+      const phase = moving ? WALK_FRAMES.side[stride].slice('walk-'.length) : 'stand';
+      return `${want === POSES.carry ? 'box' : 'tree'}-${phase}`;
+    }
+    case POSES.mug:
+      if (wantLook != null) return view === 'front' ? 'mug-lookup' : null;
+      return view === 'back' ? null : `mug-${view}`;
+    case POSES.reach: return view !== 'front' ? `reach-${view}` : null;
+    case POSES.lookUp: return view === 'front' ? 'look-up' : null;
+    default: return null;
+  }
+}
+
+function showFullBodyPose({ group, poses }, camera, view, name) {
+  const yaw = view === 'side' ? PROFILE : view === 'front' ? 0 : Math.PI;
   // The profile's mirrored back supplies leftward movement. Turn partway toward the lens for a readable print in a turn.
   const normal = doll.side && camera.x > 0 ? -PROFILE : yaw;
   group.rotation.y = yaw + 0.45 * wrapA(Math.atan2(camera.x, camera.z) - normal);
   for (const [key, m] of Object.entries(poses)) m.visible = key === name;
+  const seatAt = poses[name].userData.seatAt;   // up onto the seat (the body is already lifted cur.lift by the pose)
+  group.position.y = seatAt == null ? 0 : wantSeat / HERO_SCALE - cur.lift - seatAt;
 }
 
 function showCards() {
   doll.g.updateWorldMatrix(true, true); H.camera.getWorldPosition(eye);
   const c = doll.body.worldToLocal(at.copy(eye)), side = Math.abs(c.x) / Math.max(1e-6, Math.abs(c.z));
   doll.side = side > (doll.side ? 0.85 : 1.18);
-  const useFullFigure = (want === POSES.stand || want === POSES.walk) && wantLook == null;
+  const view = doll.side ? 'side' : c.z >= 0 ? 'front' : 'back';
   const figure = doll.figures[doll.outfit];
+  const name = fullBodyPose(view), useFullFigure = !!figure.poses[name];
   for (const candidate of Object.values(doll.figures)) candidate.group.visible = useFullFigure && candidate === figure;
+  for (const k in doll.props) doll.props[k].visible = !useFullFigure && want.prop === k;
   if (useFullFigure) {
-    showFullBodyPose(figure, c);
+    showFullBodyPose(figure, c, view, name);
     for (const m of doll.cards) m.visible = false;
     return;
   }
@@ -231,9 +283,9 @@ function showCards() {
 }
 
 // the hero
-let hero = null;
+let hero = null, skating = null;
 export function placeBoy() {
-  hero = H.popup(null, null, { node: heroDoll(), height: BOY_HEIGHT, x: HERO_AT[0], z: HERO_AT[1], sway: 0.15, scale: 1.25 });
+  hero = H.popup(null, null, { node: heroDoll(), height: BOY_HEIGHT, x: HERO_AT[0], z: HERO_AT[1], sway: 0.15, scale: HERO_SCALE });
   H.setHero(hero, { stride: doll.g.userData.stride, surface: () => 'path' });
   outfit('outdoor');
   return hero;
@@ -252,6 +304,13 @@ export function carry(node) {
   if (node) doll.props.side.add(node);
   doll.carried = node;
 }
+export function skate(on, gliding) {
+  const next = on ? (gliding ? 'skate-glide' : 'skate-push') : null;
+  if (skating === next) return;
+  skating = next;
+  // The rink runs after the boy's usual update, so swap the print on the step that enters or leaves it.
+  if (hero) showCards();
+}
 
 // poses: legs (hip angle, null = the stride), lift (body up when seated), arms [[x, z], [x, z]] (null = the stride's
 // swing), head tilt, the prop shown, flutter (typing), wave. Arm 0 is his right (at -x); +z swings arm 0 in, -z arm 1.
@@ -269,12 +328,11 @@ const POSES = {
   reach: { head: -0.16, arms: [[-2.35, 0.1], [-0.35, -0.05]] },
   wave: { arms: [[0, -2.5], [0, 0.03]], wave: 1, head: -0.06 },
 };
-let want = POSES.stand, wantLook = null, wantFace = null;
+let want = POSES.stand, wantLook = null, wantFace = null, wantSeat = SEAT_Y;
 const cur = { legs: 0, lw: 0, lift: 0, a: [[0, 0], [0, 0]], aw: 0, head: 0, yaw: 0 };
 /** Pose him (eased over ~0.3 s). look: head tilt override (negative looks up); face: world yaw to turn to, or null. */
-export function pose(name, { look = null, face = null } = {}) {
-  want = POSES[name] || POSES.stand; wantLook = look; wantFace = face;
-  for (const k in doll.props) doll.props[k].visible = want.prop === k;
+export function pose(name, { look = null, face = null, seat = SEAT_Y } = {}) {
+  want = POSES[name] || POSES.stand; wantLook = look; wantFace = face; wantSeat = seat;
 }
 /** Is he in this pose now? */
 export const posing = (name) => want === POSES[name];

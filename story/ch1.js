@@ -103,7 +103,7 @@ export function register(S) {
   // ---- 03: waiting for midnight ------------------------------------------------------------------------------------
   // on the sofa with a mug of hot chocolate, the snow heavier behind him
   place(55, SOFA); pose(55, 'mug', { face: 0, snap: true });
-  S.shot(55, 60, glide([-2.2, 3.8, 3.8], [-3.5, 3.4, -1.6], [-4.1, 3.8, -6.8], [-4.1, 3.1, -6.6]));
+  S.shot(55, 60, glide([-2.2, 3.8, 3.8], [-3.5, 3.1, -1.6], [-4.1, 3.6, -6.8], [-4.1, 2.6, -6.6]));   // ends on his face and the mug (the seated print)
   // the clock and the date
   S.text('December 24 &middot; Christmas Eve', 60, 65, { style: 'date' });
   const CLOCK = [8.3, 7.1, -6.6];
@@ -111,7 +111,7 @@ export function register(S) {
   S.shot(63.4, 66, glide([-0.4, 3.0, 1.0], [0.2, 3.4, 0.0], [2.9, 3.6, -5.6], [2.9, 4.0, -5.6]));
   S.shot(66, 68.4, glide([-2.4, 3.9, -2.6], [-3.0, 4.4, -3.6], [-4.4, 5.6, -8.6], [-4.4, 6.0, -8.6]));
   pose(68.4, 'mug', { look: -0.3, face: 0.45 });                                // he looks up at the clock
-  S.shot(68.4, 70, glide([-2.6, 2.6, -2.5], [-2.9, 2.7, -3.0], [-4.1, 3.1, -6.3], [-4.1, 3.2, -6.3]));
+  S.shot(68.4, 70, glide([-2.6, 2.6, -2.5], [-2.9, 2.7, -3.0], [-4.1, 2.7, -6.3], [-4.1, 2.8, -6.3]));
   // the countdown: the clock, the tree, the snow, the boy (now in his coat and scarf) heading for the door, the clock
   [5, 4, 3, 2, 1].forEach((n, i) => S.text(String(n), MIDNIGHT - 5 + i, MIDNIGHT - 4.15 + i, { style: 'count', fadeIn: 0.15, fadeOut: 0.3 }));
   S.shot(70, 71, hold([7.6, 6.6, -4.4], CLOCK));
