@@ -24,6 +24,7 @@ import { HOUSE, toWorld, buildHouse, animateHouse } from './parts/house.js';
 import { TREE, TREE_SCALE, buildTree } from './parts/tree.js';
 import { buildSnowman, animateSnowman } from './parts/snowman.js';
 import * as boy from './parts/boy.js';
+import { placeArtBoy } from './parts/boy-art.js';
 import * as santa from './parts/santa.js';
 import * as sky from './parts/sky.js';
 import * as village from './parts/village.js';
@@ -67,7 +68,7 @@ for (const [x, z] of [[-17.2, -5.2], [-4.6, -10.4], [16.4, -6.4], [8.4, -12.4]])
 for (const [x, z] of [[15.6, -11.2], [-7.4, 2.9]]) place('rock', x, z, { keep: 2.4, solid: 0.45 });
 for (const [x, z] of [[-3, -13.4], [17.5, 2.6]]) { drift(x, z); mark(x, z, 4); }
 for (const [x, z] of [[13.2, 1.6], [-16.4, -9.6]]) LIFE.hares.push(place('hare', x, z, { yaw: 0, scale: 1.05 }));
-const hero = boy.placeBoy();
+const hero = new URLSearchParams(location.search).has('artboy') ? await placeArtBoy() : boy.placeBoy();   // ?artboy: the generated art (art/BRIEF.md)
 
 // ---- every other part and play module (each seeds its own random) -----------------------------------------------------
 const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score, boy];
