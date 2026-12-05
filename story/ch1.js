@@ -57,7 +57,7 @@ export function register(S) {
   // ---- 02: preparing for Christmas ---------------------------------------------------------------------------------
   // he gets up and crosses the room to the cupboard (a wide shot, panning with him)
   pose(18, 'stand');
-  walk(18.2, [[-6.5, -2.2], [2.5, 1.6], [9.4, 3.4]]);
+  walk(18.2, [[-6.5, -2.2], [2.5, 1.6], [10.3, 3.4]]);
   S.shot(18, 22, glide([-5, 7.2, 13], [3, 7.4, 13.5], [-6, 2.6, -2], [7, 2.8, 1]));
   // the doors swing open on the boxes: CHRISTMAS Decorations
   S.at(21.6, () => { B.pose('stand', { face: Math.PI / 2 }); IN.R.cupDoors.forEach((m, i) => IN.go(m, true, i * 0.15)); });
@@ -74,7 +74,7 @@ export function register(S) {
   S.at(29.6, () => IN.go(IN.R.door, false));
   S.shot(28, 31.4, glide([2.0, 4.6, 6.5], [1.2, 4.4, 5.2], [11.5, 3.2, -3.6], [6.5, 3.0, -4.2]));
   // he stands it by the window and the fireplace: the tree and its pot rise from the floor
-  S.at(31.4, () => { B.carry(null); B.pose('stand', { face: face(TRIM, TREE) }); B.snap(); H.fold(IN.R.tree, true); H.fold(IN.R.pot, true, 0.15); });
+  S.at(31.4, () => { B.carry(null); B.pose('stand', { face: face(TRIM, TREE) }); B.snap(); H.fold(IN.R.tree, true); });
   place(31.4, TRIM);
   // the montage, in the doc's order, each swinging in on its hooks; the boy reaches up, then looks on
   const treeClose = (p0, p1, l0, l1) => glide(p0, p1, l0, l1);
