@@ -2,6 +2,7 @@
 // and the snow-layer look.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { createHarness, MOODS } from '../harness.js';
+import { BOUNDS, VILLAGE, INTERIOR, inRect } from './map.js';
 
 export const C = {
   snow: '#d3dbea', snowLo: '#aab6d3', snowHi: '#eef2f9', path: '#bcc7df',
@@ -12,9 +13,14 @@ export const C = {
 // Christmas Eve light: the kit's night set, a little brighter so every print reads, the far haze a deep navy
 export const EVE = { ...MOODS.night, ki: 2.0, fi: 0.9, glow: 1.5, lamp: 5, leak: '#3d4f9c',
   post: { ...MOODS.night.post, haze: '#101c48', hazeStart: 24, hazeEnd: 72, hazeAmount: 0.85 } };
+// the exploration camera (the harness's follow camera); the story drives the camera itself (story/director.js)
+export const VIEW = { pitch: 44, dist: 66, target: [0, 3.5, -9], follow: [-3, -7] };
+// a film and a walk: nothing rises until the story opens it (autoOpen false), every piece prints in full for a roaming
+// camera (roam), crosses turn wider for orbiting shots (crossTurn). No walkArea: the hero walks the village and the
+// interior set (the walk block below), and the fill covers what the camera can reach (scene.js).
 export const H = createHarness({ ground: C.snow, stock: '#eef1f6', play: true, aspect: '16:9', moods: { ...MOODS, eve: EVE }, mood: 'eve',
-  view: { pitch: 44, dist: 66, target: [0, 3.5, -9], follow: [-3, -7] }, bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
-  walkArea: { x0: -22, x1: 22, z0: -17, z1: 5 }, camBox: { x0: -1.5, x1: 1.5, z0: -10, z1: -8 }, subject: [0, -6], lens: { greenDesat: 0.1 } });
+  view: { ...VIEW }, bounds: { ...BOUNDS }, subject: [0, -6], lens: { greenDesat: 0.1 }, autoOpen: false, roam: true, crossTurn: 40 });
+H.walk.block((x, z) => !inRect(VILLAGE, x, z) && !inRect(INTERIOR.walk, x, z));
 export const THREE = H.THREE, D = P2.draw2, TAU = Math.PI * 2;
 // one seeded random stream shared by every part, so the layout comes out the same on every load
 let gen = P2.rng(101);

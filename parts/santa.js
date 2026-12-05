@@ -58,3 +58,7 @@ export function animateFlight(t) {
   flight.rotation.y = Math.atan2(-dz, dx);
   RIDERS.forEach(([hold, y0, pace], i) => { hold.position.y = y0 + (pace > 3 ? 0.2 : 0.1) * Math.sin(t * pace + i * 0.9); hold.rotation.z = (pace > 3 ? 0.1 : 0.04) * Math.sin(t * pace + i * 0.9 + 1.2); });
 }
+
+// the module contract (scene.js): build(S) once, update(t, dt, S) every step
+export const build = () => buildFlight();
+export const update = (t) => animateFlight(t);

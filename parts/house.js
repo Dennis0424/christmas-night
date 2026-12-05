@@ -69,15 +69,16 @@ export function buildHouse() {
   addBulbs(house.userData.parts.roofFront.children[0], eave, { size: 0.15 });
   const h = H.popup(null, null, { node: house, height: wallH + roofH, x: HOUSE.x, z: HOUSE.z, yaw: HOUSE.yaw, level: true });
   H.glowing(h.group);
-  const [lx, lz] = toWorld(DOOR_X, -0.7); H.lamp(lx, 1.5, lz, 1.5, 15);                            // the fire's light, spilling out of the arch
+  const [lx, lz] = toWorld(DOOR_X, -0.7); FIRE_LAMP = H.lamp(lx, 1.5, lz, 1.5, 15) - 1;                            // the fire's light, spilling out of the arch
   const c = Math.cos(HOUSE.yaw), s = Math.sin(HOUSE.yaw);
   H.walk.block((x, z) => { const dx = x - HOUSE.x, dz = z - HOUSE.z, u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < w / 2 + 0.5 && v > -d - 0.5 && v < 0.6; });
   return house;
 }
 
 // the fire flickers, and its light with it
+let FIRE_LAMP = 0;
 export function animateHouse(t) {
   const flick = 0.8 + 0.2 * Math.sin(t * 11) * Math.sin(t * 7.3 + 1) + 0.12 * Math.sin(t * 23);
   FLAMES.forEach((f, i) => { f.rotation.z = 0.16 * Math.sin(t * (6 + i * 1.7) + i * 2); f.userData.setGlow(1.25 * flick); });
-  if (H.lampLights[0]) H.lampLights[0].intensity = EVE.lamp * H.lampLights[0].userData.k * flick;
+  const L = H.lampLights[FIRE_LAMP]; if (L) L.intensity = EVE.lamp * L.userData.k * flick;
 }

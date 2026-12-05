@@ -2,8 +2,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard } from 'papercraft/lib/paperkit-3d.js';
 import { H, C, D, THREE } from './common.js';
+import { INTERIOR } from './map.js';
 
-export const HERO_AT = [3, -2];
+export const HERO_AT = INTERIOR.start;   // the story opens with him at his desk
 
 const heroDoll = () => {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -77,27 +78,12 @@ const heroDoll = () => {
   return g;
 };
 
-// the hero, on the path in front of the yard
+// the hero
 export function placeBoy() {
   const doll = heroDoll(), hero = H.popup(null, null, { node: doll, height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.15, scale: 1.25 });
   H.setHero(hero, { stride: doll.userData.stride, surface: () => 'path' });
   return hero;
 }
 
-// the boy strolls a round by himself until someone takes the keys (and again a few seconds after they let go)
-const ROUTE = [[1.5, -3.6], [-6.4, -3.0], [-9.6, -4.4], [-4, -1], [3.4, 0.6], [7, -4.9], [13.6, -4.2], [9.5, 1.2], [3, -2]];
-let wp = 0, rest = 2.6, lastKey = -99, clock = 0, best = 1e9, stuck = 0;
-// call once after the world is built; returns the per-frame step
-export function startStroll() {
-  addEventListener('keydown', (e) => { if (/^(Arrow|Key[WASD]$)/.test(e.code)) { lastKey = clock; window.__papercraft?.steer(null); } });
-  H.onRestart(() => { wp = 0; rest = 2.6; lastKey = -99; best = 1e9; stuck = 0; });
-  return (t, dt) => {
-    clock = t;
-    const pc = window.__papercraft; if (!pc || t < 2.5 || t - lastKey < 6) return;
-    if (rest > 0) { rest -= dt; pc.steer(null); return; }
-    const p = pc.heroPos, tx = ROUTE[wp][0] - p.x, tz = ROUTE[wp][1] - p.z, d = Math.hypot(tx, tz);
-    if (d < best - 0.02) { best = d; stuck = 0; } else stuck += dt;
-    if (d < 0.7 || stuck > 1.2) { rest = d < 0.7 ? 1.6 + (wp % 3) * 0.9 : 0.2; wp = (wp + 1) % ROUTE.length; best = 1e9; stuck = 0; pc.steer(null); return; }
-    pc.steer(tx, tz);
-  };
-}
+// every step (scene.js): poses and outfits for the story (session A)
+export function update(t, dt, S) {}

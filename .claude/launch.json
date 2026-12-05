@@ -1,6 +1,12 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "christmas-card", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8123"], "port": 8123 }
+    { "name": "christmas-card", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8123"], "port": 8123 },
+    { "name": "christmas-a", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8124"], "port": 8124 },
+    { "name": "christmas-b", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8125"], "port": 8125 },
+    { "name": "christmas-c", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8126"], "port": 8126 },
+    { "name": "christmas-d", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8127"], "port": 8127 },
+    { "name": "christmas-e", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8128"], "port": 8128 },
+    { "name": "christmas-f", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8129"], "port": 8129 }
   ]
 }
