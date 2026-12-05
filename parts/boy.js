@@ -23,13 +23,22 @@ export function printText(g, s, x, y, size, color, { font = 'Georgia, serif', we
 // every pivot, layer and offset is there, in world units.
 /** A cut-out of art/cutouts (p: '<sheet>/<piece>'), decoded. */
 export const cutout = (p) => { const i = new Image(); i.src = new URL(`../art/cutouts/${p}.png`, import.meta.url).href; return i.decode().then(() => i); };
-const WALK_CYCLE = ['walk-contact', 'walk-pass', 'walk-opposite', 'walk-pass'];
-const BODY_FRAMES = ['stand-front', 'stand-side', 'stand-back', ...new Set(WALK_CYCLE)];
+const STEP_PHASES = ['contact', 'pass', 'opposite', 'return'];
+const WALK_FRAMES = {
+  front: STEP_PHASES.map((phase) => `walk-front-${phase}`),
+  side: ['walk-contact', 'walk-pass', 'walk-opposite', 'walk-pass'],
+  back: STEP_PHASES.map((phase) => `walk-back-${phase}`),
+};
+const BODY_FRAMES = ['stand-front', 'stand-side', 'stand-back', ...new Set(WALK_FRAMES.side)];
+const FRONT_BACK_FRAMES = [...WALK_FRAMES.front, ...WALK_FRAMES.back];
 const SHEETS = {
   outdoor: ['01-boy-outdoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg', 'scarf-end']],
   indoor: ['02-boy-indoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg-side', 'leg-front']],
   outdoorPoses: ['01-boy-outdoor-poses', BODY_FRAMES],
   indoorPoses: ['02-boy-indoor-poses', BODY_FRAMES],
+  outdoorFrontBack: ['01-boy-outdoor-front-back-walk', FRONT_BACK_FRAMES],
+  // The indoor walk-back-return cutout comes from 02-boy-indoor-front-back-walk-alternate.png.
+  indoorFrontBack: ['02-boy-indoor-front-back-walk', FRONT_BACK_FRAMES],
 };
 const IMG = Object.fromEntries(Object.keys(SHEETS).map((name) => [name, {}]));
 await Promise.all([...Object.entries(SHEETS).flatMap(([o, [dir, names]]) => names.map(async (n) => { IMG[o][n] = await cutout(`${dir}/${n}`); })),
@@ -110,8 +119,8 @@ function fullBodyFigure(body, outfit, height) {
   const group = new THREE.Group();
   group.name = `${outfit} boy poses`;
   body.add(group);
-  const poses = Object.fromEntries(BODY_FRAMES.map((name) => {
-    const img = IMG[`${outfit}Poses`][name];
+  const prints = { ...IMG[`${outfit}Poses`], ...IMG[`${outfit}FrontBack`] };
+  const poses = Object.fromEntries(Object.entries(prints).map(([name, img]) => {
     const { rows, x0, x1, y0, y1 } = outline(img);
     const scale = height / (y1 - y0 + 1);
     // Align the centre of the face and the soles. The loose scarf can extend the bounds.
@@ -190,13 +199,11 @@ const heroDoll = () => {
 const EDGE = [0.15, 0.2], eye = new THREE.Vector3(), at = new THREE.Vector3(), nrm = new THREE.Vector3();
 
 function showFullBodyPose({ group, poses }, camera) {
-  let name = camera.z >= 0 ? 'stand-front' : 'stand-back';
-  let yaw = camera.z >= 0 ? 0 : Math.PI;
-  if (doll.side) {
-    const frame = Math.round(doll.walked * 2 / STEP_LENGTH) % WALK_CYCLE.length;
-    name = doll.gait > 0.16 ? WALK_CYCLE[frame] : 'stand-side';
-    yaw = PROFILE;
-  }
+  const view = doll.side ? 'side' : camera.z >= 0 ? 'front' : 'back';
+  const walk = WALK_FRAMES[view];
+  const frame = Math.round(doll.walked * 2 / STEP_LENGTH) % walk.length;
+  const name = doll.gait > 0.16 ? walk[frame] : `stand-${view}`;
+  const yaw = doll.side ? PROFILE : camera.z >= 0 ? 0 : Math.PI;
   // The profile's mirrored back supplies leftward movement. Turn partway toward the lens for a readable print in a turn.
   const normal = doll.side && camera.x > 0 ? -PROFILE : yaw;
   group.rotation.y = yaw + 0.45 * wrapA(Math.atan2(camera.x, camera.z) - normal);
