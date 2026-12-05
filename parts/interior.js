@@ -32,8 +32,15 @@ export const SNOW_SHARED = new V3(I.x, 0, I.z + ZB - 55);                // the 
 // ---- small helpers ---------------------------------------------------------------------------------------------------
 const WALL = '#5d7f8c', WALL_D = '#4b6a78', WOOD = '#8a5a38', WOOD_D = '#6a4026', CREAM = C.cream, BRICK = C.brick;
 const card = (pts, paint, o = {}) => makeCard(pts, { paper: H.paper, thickness: 0.08, edgeWidth: 0.06, pxPerUnit: 40, seed: Math.floor(r() * 1e5), ...(o.back === greenBack ? { edgeColor: '#2a5c3e' } : {}), ...o, paint });
-const pop = (pts, paint, lx, lz, o = {}) => { const [x, z] = W(lx, lz); return H.popup(pts, paint, { yaw: 0, level: true, ...o, x, z, wx: x, wz: z }); };
-const popNode = (node, lx, lz, height, o = {}) => pop(null, null, lx, lz, { node, height, ...o });
+// a piece's art on a popup hinge: [pts, paint] (printed by the hinge) or a ready node (an imageCard, a folded body)
+const popArt = (art, o) => Array.isArray(art) ? H.popup(art[0], art[1], o) : H.popup(null, null, { ...o, node: art, height: o.height ?? new THREE.Box3().setFromObject(art).max.y });
+const pop = (art, lx, lz, o = {}) => { const [x, z] = W(lx, lz); return popArt(art, { yaw: 0, level: true, ...o, x, z, wx: x, wz: z }); };
+const popNode = (node, lx, lz, height, o = {}) => pop(node, lx, lz, { height, ...o });
+// a flat piece's card: [pts, paint] printed with the card options o, or a ready node as it is
+const make = (art, o = {}) => Array.isArray(art) ? card(art[0], art[1], o) : art;
+// one print for many copies: copy(name) is another card on the same material (a node art: a clone of it)
+const share = (art, o) => { const m = make(art, o), copy = Array.isArray(art) ? () => makeCard(art[0], { materials: m.material, thickness: 0.06 }) : () => m.clone();
+  return (name) => { const c = copy(); c.name = name; return c; }; };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const plain = (c, k = 0.08) => (P) => { P.gradient(P2.shade(c, k), P2.shade(c, -k), 0.4); P.felt(0.6); P.innerShade(P2.shade(c, -0.55), { alpha: 0.28, blurPx: 8 }); };
 const greenBack = (P) => { P.fill('#2e6b45'); P.felt(0.6); P.marks('leaf', { color: '#3f7a52', alpha: 0.8, size: 0.18, density: 0.9 }); };   // folded against the tree, they read as more of it
@@ -122,9 +129,9 @@ export function build(S) {
   const floorW = I.w + 0.6, floorD = 24, floor = card(P2.shape.rect(floorW, floorD), paintFloor, { pxPerUnit: 26, folds: [] });
   floor.rotation.x = -Math.PI / 2; floor.position.set(I.x, 0.012, I.z + ZB + floorD); floor.castShadow = false; H.scene.add(floor);
   // the three walls: hinged on the floor, folding outward; the window cut through the back, the door through the right
-  pop(P2.shape.rect(I.w + 0.5, WH), paintBackWall, 0, ZB, { holes: [winHole()], order: 0, sight: false });
-  pop(P2.shape.rect(I.d, WH), (P) => paintSideWall(P, {}), X0, 0, { yaw: Math.PI / 2, order: 0.1, sight: false });
-  pop(P2.shape.rect(I.d, WH), (P) => paintSideWall(P, { door: true }), X1, 0, { yaw: -Math.PI / 2, order: 0.1, sight: false,
+  pop([P2.shape.rect(I.w + 0.5, WH), paintBackWall], 0, ZB, { holes: [winHole()], order: 0, sight: false });
+  pop([P2.shape.rect(I.d, WH), (P) => paintSideWall(P, {})], X0, 0, { yaw: Math.PI / 2, order: 0.1, sight: false });
+  pop([P2.shape.rect(I.d, WH), (P) => paintSideWall(P, { door: true })], X1, 0, { yaw: -Math.PI / 2, order: 0.1, sight: false,
     holes: [[[DOOR.z0, 0], [DOOR.z1, 0], [DOOR.z1, DOOR.h], [DOOR.z0, DOOR.h]]] });
   buildWindow(); buildOutside(); buildDesk(); buildShelf(); buildSofa(); buildFire(); buildCupboard(); buildDoor(); buildTree(S); buildFront(S);
   // practical lights (a fixed count; story and play vary their power): the desk lamp, the fire, the tree's lights
@@ -175,7 +182,7 @@ function buildOutside() {
   const pineRow = (w, h, n, col, snow, seed) => [ridge(w, h, n, col, seed), (P) => { P.gradient(P2.shade(col, 0.06), P2.shade(col, -0.12), 0); P.felt(0.4);
     P.layer((g) => { const rr = P2.rng(seed + 1); for (let i = 0; i < n * 2; i++) { const x = -w / 2 + rr() * w, y = h * (0.15 + rr() * 0.45); D.ell(g, x, y, 0.9, 0.22); } }, snow, { lip: 0.6, depth: 0.8 }); }];
   const far = pineRow(110, 12, 42, '#1f3a4a', '#9fb0d0', 71);
-  pop(far[0], far[1], 0, ZB - 46, { res: 0.3, order: 0.5, sight: false });
+  pop(far, 0, ZB - 46, { res: 0.3, order: 0.5, sight: false });
   // rooftops: gabled snowy roofs with warm lit windows, a chimney or two; two rows
   const roofs = (w, n, seed, hMin, hMax) => { const rr = P2.rng(seed), parts = []; let x = -w / 2;
     while (x < w / 2) { const bw = 5 + rr() * 4, bh = hMin + rr() * (hMax - hMin), rh = 2 + rr() * 1.6; parts.push({ x, bw, bh, rh, chim: rr() < 0.5, lit: [rr() < 0.75, rr() < 0.6, rr() < 0.4] }); x += bw + 0.5 + rr() * 2; }
@@ -189,26 +196,166 @@ function buildOutside() {
       P.layer((g) => D.rect(g, -w / 2 - 2, 0, w + 4, 0.7), '#dfe6f4', { lip: 0.6 }); };
     return [pts, paint]; };
   const mid = roofs(90, 0, 83, 4.5, 6.5), near = roofs(60, 0, 97, 5, 7.5);
-  pop(mid[0], mid[1], -6, ZB - 36, { res: 0.45, order: 0.6, sight: false }).group.traverse((o) => o.isMesh && H.glowing(o));
+  pop(mid, -6, ZB - 36, { res: 0.45, order: 0.6, sight: false }).group.traverse((o) => o.isMesh && H.glowing(o));
   const midPines = pineRow(80, 9, 30, '#2a4a40', '#dfe6f4', 89);
-  pop(midPines[0], midPines[1], 6, ZB - 29, { res: 0.5, order: 0.65, sight: false });
-  pop(near[0], near[1], 2, ZB - 22, { res: 0.6, order: 0.7, sight: false }).group.traverse((o) => o.isMesh && H.glowing(o));
+  pop(midPines, 6, ZB - 29, { res: 0.5, order: 0.65, sight: false });
+  pop(near, 2, ZB - 22, { res: 0.6, order: 0.7, sight: false }).group.traverse((o) => o.isMesh && H.glowing(o));
   // two hero snowflakes that drift past the glass before the snow sets in
   const flake = P2.fromDrawing((g) => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P2.fillLimb(g, 0, 0.5, 0.25 * Math.cos(a), 0.5 + 0.25 * Math.sin(a), 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a), 0.09, 0.07); P2.fillLeaf(g, 0.33 * Math.cos(a), 0.5 + 0.33 * Math.sin(a), 0.16, a + 0.8, 0.4); P2.fillLeaf(g, 0.33 * Math.cos(a), 0.5 + 0.33 * Math.sin(a), 0.16, a - 0.8, 0.4); } D.ell(g, 0, 0.5, 0.12, 0.12); }, { w: 1.2, h: 1.1, name: 'flake' });
   const fm = card(flake, (P) => { P.fill('#ffffff'); P.innerShade('#b8c4e0', { alpha: 0.4, blurPx: 4 }); }, { back: 'mirror', folds: [], pxPerUnit: 60 }).material;
   flakes = [[2.4, -5.6, 0.9], [5.2, -2.4, 0.75]].map(([t0, x, s]) => { const m = makeCard(flake, { materials: fm, thickness: 0.05 }); m.scale.setScalar(s); m.visible = false; m.userData.f = { t0, x }; H.scene.add(m); return m; });
 }
 
+// ---- the art: one function per printed piece ------------------------------------------------------------------------
+// Each returns a piece's print, at the sizes the build code below gives it: a flat piece as [pts, paint] (standing on
+// y = 0, centred in x, facing +z; a hung piece is drawn up from y = 0 and the build sinks it below its hook) or a
+// folded body as a node. Where a piece stands, its hinge and its size in world units stay in the build code. To mount
+// cut-out art instead (art/BRIEF.md, sheets 09-13), return a node such as imageCard(img, { height }) from the piece's
+// function: pop(), make() and share() take either. Folded bodies carry what the build attaches to them: the desk's
+// userData.top (monitor, keyboard, lamp, books), the cupboard's front wall (its doors hinge there), a present's top
+// (its lid). The tree stays [pts, paint]: its decorations hang on its front plane, at the tiers of F.
+export const ART = {
+  /** the kneehole desk, w x d x h */
+  desk(w, d, h) {
+    const knee = [[1.15, 0], [w - 1.15, 0], [w - 1.15, 1.45], [1.15, 1.45]];
+    const front = (P) => { P.gradient('#a8703f', '#8a5a34', 0); P.felt(0.5); const { g } = P;
+      P.layer((g2) => { D.rect(g2, 0.15, 0.15, 0.9, 1.75, 0.06); D.rect(g2, w - 1.05, 0.15, 0.9, 1.75, 0.06); D.rect(g2, 1.2, 1.5, w - 2.4, 0.38, 0.05); }, '#b98048', { lip: 1 });
+      P.draw(() => { g.fillStyle = C.gold; for (const x of [0.6, w - 0.6]) for (const y of [0.6, 1.4]) D.ell(g, x, y, 0.07, 0.07); D.ell(g, w / 2, 1.69, 0.07, 0.07); }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 6 }); };
+    return prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 501, holes: { 0: [knee] }, paints: { wall: [front, plain('#8a5a34'), plain('#7a4a2a'), plain('#8a5a34')], roof: plain('#b98048', 0.05) }, print: { pxPerUnit: 40, effects: 1 } });
+  },
+  /** the desk lamp (1.85 tall), its shade glowing underneath */
+  lamp() {
+    const [pts, paint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6b5030'); D.rect(g, -0.4, 0, 0.8, 0.14, 0.05); P2.fillLimb(g, 0, 0.1, 0.15, 0.7, 0.05, 1.3, 0.09, 0.07);
+      g.fillStyle = ink('#2f6a4a'); D.poly(g, [[-0.55, 1.15], [0.55, 1.15], [0.3, 1.7], [-0.3, 1.7]]); g.fillStyle = ink(C.gold, 'print'); D.rect(g, -0.55, 1.15, 1.1, 0.07); }, { w: 1.3, h: 1.85, name: 'desk lamp' });
+    return [pts, (P) => { paint(P); P.glow((g) => { g.fillStyle = '#ffffff'; D.rect(g, -0.5, 1.15, 1.0, 0.1); }); }];
+  },
+  keyboard: () => [P2.shape.rect(1.7, 0.16), (P) => { P.fill('#d9d4c8'); P.marks('panel', { color: '#9a9488', alpha: 0.6, size: 0.12, gap: 0.14 }); }],
+  books: () => [P2.fromDrawing((g) => { D.rect(g, -0.5, 0, 0.25, 0.8); D.rect(g, -0.27, 0, 0.24, 0.9); D.rect(g, -0.05, 0, 0.25, 0.72); }, { w: 1.2, h: 1.0, name: 'books' }),
+    (P) => { const { g } = P; P.draw(() => { [['#3f6fb0', -0.5, 0.22, 0.8], [C.red, -0.26, 0.2, 0.9], ['#e2b25a', -0.04, 0.24, 0.72]].forEach(([c, x, w2, h2]) => { g.fillStyle = c; g.fillRect(x, 0, w2, h2); g.fillStyle = 'rgba(255,240,210,0.7)'; g.fillRect(x + 0.04, h2 * 0.7, w2 - 0.08, 0.06); }); }); P.innerShade('#1a0c06', { alpha: 0.3, blurPx: 3 }); }],
+  stool: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#7a4a2a'); D.rect(g, -0.55, 0, 0.16, 1.15); D.rect(g, 0.39, 0, 0.16, 1.15); D.rect(g, -0.5, 0.45, 1.0, 0.12);
+    g.fillStyle = ink(C.red); D.rect(g, -0.75, 1.0, 1.5, 0.3, 0.14); }, { w: 1.7, h: 1.4, name: 'stool' }),
+  /** the bookshelf, w x d x h, its front edge at z 0 and its left side at x 0 */
+  shelf(w, d, h) {
+    const front = (P) => { const { r: pr } = P; P.fill('#5a3420'); P.felt(0.5);
+      const rows = [0.5, 2.1, 3.7, 5.3];
+      for (const y of rows) { let x = 0.25; P.layer((g2) => { x = 0.25; while (x < w - 0.5) { const bw = 0.2 + pr() * 0.18, bh = 1.0 + pr() * 0.38; g2.fillStyle = ['#3f6fb0', C.red, '#e2b25a', C.green, '#7a4a8a', C.cream][Math.floor(pr() * 6)]; if (pr() < 0.12) { x += 0.4; continue; } D.rect(g2, x, y + 0.12, bw, bh); x += bw + 0.04; } }, C.red, { lip: 0.8, depth: 0.7 }); }
+      P.layer((g2) => { for (const y of [...rows, 6.9]) D.rect(g2, -0.2, y, w + 0.4, 0.14); D.rect(g2, -0.2, 0, 0.26, h); D.rect(g2, w - 0.06, 0, 0.26, h); }, '#9a6440', { lip: 1, depth: 1 });
+      P.layer((g2) => { D.ell(g2, w - 0.9, 5.75, 0.38, 0.3); }, '#c0703a', { lip: 1 });                                     // a little pot plant
+      P.layer((g2) => { for (let i = 0; i < 5; i++) P2.fillLeaf(g2, w - 0.9, 5.95, 0.6, Math.PI / 2 + (i - 2) * 0.4, 0.35); }, C.green, { lip: 0.8 });
+      P.innerShade('#1a0c06', { alpha: 0.3, blurPx: 8 }); };
+    return prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h, paper: H.paper, seed: 511, paints: { wall: [front, plain('#7a4a2a'), plain('#6a3a22'), plain('#7a4a2a')], roof: plain('#9a6440') }, print: { pxPerUnit: 40, effects: 1 } });
+  },
+  /** the sofa, w across, d deep: { seat (h tall), back: [pts, paint] (2.7 tall), arm(s, h) } */
+  sofa(w, d, h) {
+    const cushion = (P) => { P.gradient('#b8402e', '#9e2f24', 0); P.felt(0.6); const { g } = P; P.draw(() => { g.fillStyle = 'rgba(60,10,8,0.3)'; for (const x of [-w / 6, w / 6]) g.fillRect(x - 0.04, 0, 0.08, 9); }); P.innerShade('#3a0808', { alpha: 0.35, blurPx: 10 }); };
+    const seat = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 521, paints: { wall: cushion, roof: (P) => { cushion(P); P.layer((g) => { D.rect(g, -w / 2 + 0.2, 0.2, w / 2 - 0.3, d - 0.4, 0.25); D.rect(g, 0.1, 0.2, w / 2 - 0.3, d - 0.4, 0.25); }, '#c24a36', { lip: 1 }); } }, print: { pxPerUnit: 36, effects: 1 } });
+    const back = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#9e2f24'); D.rect(g, -w / 2, 0, w, 2.7, 0.5);
+      g.fillStyle = ink('#c24a36'); D.rect(g, -w / 2 + 0.3, 1.0, w / 2 - 0.4, 1.5, 0.4); D.rect(g, 0.1, 1.0, w / 2 - 0.4, 1.5, 0.4);
+      g.fillStyle = ink(C.cream); D.rect(g, -w / 2 + 0.6, 1.2, 1.1, 0.9, 0.3); g.fillStyle = ink(C.green); D.rect(g, w / 2 - 1.7, 1.2, 1.1, 0.9, 0.3);
+      g.fillStyle = ink(C.red, 'print'); D.poly(g, [[-w / 2 + 1.15, 1.3], [-w / 2 + 1.45, 1.65], [-w / 2 + 1.15, 2.0], [-w / 2 + 0.85, 1.65]]); }, { w: w + 0.2, h: 2.8, name: 'sofa back' });
+    const arm = (s, ah) => prismFold([[-0.4, 0], [0.4, 0], [0.4, -d - 0.2], [-0.4, -d - 0.2]], { h: ah, paper: H.paper, seed: 530 + s, paints: { wall: cushion, roof: plain('#b8402e') }, print: { pxPerUnit: 36, effects: 1 } });
+    return { seat, back, arm };
+  },
+  /** the fireplace, w across, d deep, h tall (a wallpapered chimney breast with the brick surround and firebox):
+   *  { breast, shelf: the mantel's top, face: its front edge } */
+  fireplace(w, d, h) {
+    const front = (P) => {
+      paintWall(P, { w });
+      P.layer((g2) => D.rect(g2, 0.0, 0, w, 3.5), BRICK, { lip: 0.8, depth: 1.2 });
+      P.marks('brick', { color: '#4a2214', alpha: 0.5, size: 0.16, region: { x0: 0, x1: w, y0: 0.3, y1: 3.4 } });
+      P.layer((g2) => { g2.beginPath(); g2.moveTo(w / 2 - 1.4, 0.3); g2.lineTo(w / 2 - 1.4, 1.6); g2.quadraticCurveTo(w / 2, 3.0, w / 2 + 1.4, 1.6); g2.lineTo(w / 2 + 1.4, 0.3); g2.closePath(); g2.fill(); }, '#2a140e', { lip: 0, shadow: 0, shade: 0 });
+      P.layer((g2) => { g2.fillStyle = '#5a3220'; D.rect(g2, w / 2 - 1.0, 0.3, 2.0, 0.32, 0.14); g2.fillStyle = '#6b3d22'; D.rect(g2, w / 2 - 0.7, 0.55, 1.4, 0.3, 0.12); }, '#6b3d22');
+      P.layer((g2) => D.rect(g2, -0.2, 0, w + 0.4, 0.32), '#8d93a3', { lip: 1 });
+      P.glow((g2) => { g2.fillStyle = '#7a4a20'; g2.beginPath(); g2.ellipse(w / 2, 0.8, 1.2, 0.7, 0, 0, TAU); g2.fill(); }); };
+    const breast = prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h, paper: H.paper, seed: 541, paints: { wall: [front, wallBack, wallBack, wallBack], roof: plain(CREAM) }, print: { pxPerUnit: 40, effects: 1 } });
+    const shelf = [P2.shape.rect(w + 0.6, 0.75), plain('#7a4526', 0.06)];
+    const face = [P2.shape.rect(w + 0.6, 0.34), (P) => { P.fill('#8a5030'); P.felt(0.5); P.layer((g) => D.rect(g, -w / 2 - 0.3, 0.06, w + 0.6, 0.06), '#a8683e', { lip: 1, depth: 0.5 }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 3 }); }];
+    return { breast, shelf, face };
+  },
+  /** one flame, h tall (a glowing card: it flickers) */
+  flame(h) {
+    const pts = P2.fromDrawing((g) => P2.fillLeaf(g, 0, 0, h, Math.PI / 2, 0.44), { w: h * 0.9, h: h * 1.02, name: 'flame' });
+    return makeCard(pts, { paper: H.paper, thickness: 0.05, edgeWidth: 0.04, pxPerUnit: 60, seed: 5, folds: [], contact: { amount: 0, height: 0.4 }, glow: 1.2,
+      paint: (P) => { P.fill('#f07f24'); P.layer((g) => P2.fillLeaf(g, 0, h * 0.05, h * 0.62, Math.PI / 2, 0.4), '#ffd24a', { lip: 0, shadow: 0.5 }); P.glow((g) => P2.fillLeaf(g, 0, 0, h, Math.PI / 2, 0.44)); } });
+  },
+  /** the clock's face (2.3 across, centred on its axle; the hands are the build's) */
+  clock: () => [P2.shape.ngon(24, 1.15), (P) => { const { g } = P; P.fill('#6b3d22'); P.layer((g2) => D.ell(g2, 0, 0, 0.98, 0.98), '#f4ead6', { lip: 0.8, depth: 1 });
+    P.draw(() => { for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, big = i % 5 === 0, r0 = big ? 0.74 : 0.82; g.fillStyle = '#2b2233'; g.save(); g.translate(Math.sin(a) * r0, Math.cos(a) * r0); g.rotate(-a); g.fillRect(-0.02 * (big ? 1.6 : 1), 0, 0.04 * (big ? 1.6 : 1), big ? 0.13 : 0.06); g.restore(); }
+      [['12', 0, 0.55], ['3', 0.56, 0], ['6', 0, -0.56], ['9', -0.56, 0]].forEach(([s, tx, ty]) => printText(g, s, tx, ty, 0.24, '#2b2233', { weight: 'bold' })); }); }],
+  /** the cupboard, w x d x h, open on its boxes of decorations: { body, door(s): one leaf, w/2 x h,
+   *  centred (s -1 the left leaf, its knob on the right; 1 the right leaf) } */
+  cupboard(w, d, h) {
+    const inside = (P) => { const { g } = P; P.fill('#55331f'); P.felt(0.4);
+      P.layer((g2) => { for (const y of [0.15, 2.2, 4.2]) D.rect(g2, 0, y, w, 0.16); }, '#7a4a2a', { lip: 1 });
+      const boxes = [[0.25, 0.31, 1.7, 1.25, '#b98a5a'], [2.05, 0.31, 1.7, 1.45, '#a87a4a'], [0.35, 2.36, 1.5, 1.2, '#b98a5a'], [2.0, 2.36, 1.8, 1.0, C.red], [0.6, 4.36, 2.6, 1.1, '#a87a4a']];
+      P.layer((g2) => { for (const [bx, by, bw, bh, c] of boxes) { g2.fillStyle = c; D.rect(g2, bx, by, bw, bh, 0.05); } }, '#b98a5a', { lip: 1, depth: 1 });
+      P.layer((g2) => { for (const [bx, by, bw, bh] of boxes) D.rect(g2, bx + 0.15, by + bh * 0.25, bw - 0.3, bh * 0.45, 0.04); }, C.cream, { lip: 0.6, depth: 0.6 });
+      P.draw(() => { for (const [bx, by, bw, bh] of boxes) { printText(g, 'CHRISTMAS', bx + bw / 2, by + bh * 0.56, Math.min(0.2, bw * 0.11), '#a3271f', { weight: 'bold' }); printText(g, 'Decorations', bx + bw / 2, by + bh * 0.36, Math.min(0.17, bw * 0.095), '#2b2233', { italic: true }); } });
+      P.innerShade('#000000', { alpha: 0.4, blurPx: 10 }); };
+    const body = prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h, paper: H.paper, seed: 561, paints: { wall: [inside, plain('#7a4a2a'), plain('#6a3a22'), plain('#7a4a2a')], roof: plain('#9a6440') }, print: { pxPerUnit: 44, effects: 1 } });
+    const door = (s) => [P2.shape.rect(w / 2, h), (P) => { const { g } = P, x0 = -w / 4; P.gradient('#a8703f', '#8a5a34', 0); P.felt(0.5); P.layer((g2) => { D.rect(g2, x0 + 0.3, 0.4, w / 2 - 0.6, h * 0.42, 0.08); D.rect(g2, x0 + 0.3, h * 0.5, w / 2 - 0.6, h * 0.42, 0.08); }, '#b98048', { lip: 1 });
+      P.draw(() => { g.fillStyle = C.gold; D.ell(g, s < 0 ? w / 4 - 0.22 : -w / 4 + 0.22, h * 0.48, 0.1, 0.1); }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 6 }); }];
+    return { body, door };
+  },
+  /** the wreath (1.5 across), hung from its bow */
+  wreath: () => hungPiece((g, ink) => { g.fillStyle = ink(C.green); g.beginPath(); g.arc(0, -0.75, 0.62, 0, TAU); g.arc(0, -0.75, 0.32, 0, TAU, true); g.fill('evenodd');
+    g.fillStyle = ink(C.red); D.ell(g, -0.2, -0.22, 0.2, 0.13, 0.5); D.ell(g, 0.2, -0.22, 0.2, 0.13, -0.5); D.ell(g, 0, -0.22, 0.09, 0.09); D.rect(g, -0.06, -0.12, 0.12, 0.12);
+    g.fillStyle = ink(C.red, 'print'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; D.ell(g, Math.cos(a) * 0.47, -0.75 + Math.sin(a) * 0.47, 0.06, 0.06); } }, { w: 1.5, h: 1.5, name: 'wreath' }),
+  /** the bare fir, cut to F's outline (F: firs.js's fir, its size and tiers) */
+  tree: (F) => [F.pts, (P) => { const { r: pr } = P, green = '#2e6b45';
+    P.fill(P2.shade(green, -0.25)); P.felt(1);
+    P.layer((g) => g.fillRect(-F.tw / 2 - 0.05, -1, F.tw + 0.1, F.tH + 1 + F.th * 0.3), '#6b4226', { lip: 0.6 });
+    F.T.forEach((t, k) => { const n = Math.max(3, Math.round(t.hw * 2 / (F.w * 0.2))), sw = t.hw * 2.1 / n, dep = Math.min(sw * 0.3, F.th * 0.14), x0 = -t.hw * 1.05;
+      P.layer((g) => { g.beginPath(); g.moveTo(x0, t.yb + dep); for (let i = 0; i < n; i++) g.quadraticCurveTo(x0 + (i + 0.5) * sw, t.yb - dep, x0 + (i + 1) * sw, t.yb + dep); g.lineTo(0, t.top + 0.5); g.closePath(); g.fill(); },
+        k % 2 ? P2.mix(green, '#7fae7a', 0.18) : green, { rim: 0.5, lip: 0.7, rimColor: '#9cc49a' });
+      P.draw((g) => { for (const [col, m] of [[P2.mix(green, '#dfe9a8', 0.45), 9], [P2.shade(green, -0.4), 7]]) { g.fillStyle = col;
+        for (let i = 0; i < m; i++) { const u = (pr() - 0.5) * 1.6, y = t.yb + dep * 1.6 + pr() * (t.yv - t.yb) * 0.7; P2.fillLeaf(g, u * t.hw * (t.top + 0.5 - y) / (t.top + 0.5 - t.yb) * 0.85, y, (t.yv - t.yb) * 0.22, -Math.PI / 2 + u * 0.5, 0.18); } } }); });
+    P.innerShade(P2.shade(green, -0.6), { alpha: 0.3, blurPx: 10 }); }],
+  /** the tree's red pot (1.2 tall) */
+  pot: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#b8402e'); D.poly(g, [[-0.75, 1.05], [0.75, 1.05], [0.6, 0], [-0.6, 0]]); g.fillStyle = ink(C.gold); D.rect(g, -0.82, 0.82, 1.64, 0.26, 0.06); g.fillStyle = ink(C.cream, 'print'); D.ell(g, 0, 0.45, 0.14, 0.14); }, { w: 1.8, h: 1.2, name: 'pot' }),
+  /** ornaments, hung from their tops: a gold bell (0.95), a bauble of colour c (0.9), a red bow (0.8) */
+  bell: () => hungPiece((g, ink) => { g.fillStyle = ink(C.gold); g.beginPath(); g.moveTo(-0.32, -0.62); g.quadraticCurveTo(-0.3, -0.15, 0, -0.12); g.quadraticCurveTo(0.3, -0.15, 0.32, -0.62); g.closePath(); g.fill(); D.rect(g, -0.36, -0.7, 0.72, 0.12, 0.05);
+    g.fillStyle = ink('#b8862a'); D.ell(g, 0, -0.74, 0.08, 0.08); g.fillStyle = ink(C.red); D.ell(g, -0.12, -0.1, 0.13, 0.08, 0.5); D.ell(g, 0.12, -0.1, 0.13, 0.08, -0.5); D.rect(g, -0.04, -0.12, 0.08, 0.12); }, { w: 0.9, h: 0.95, name: 'bell' }),
+  bauble: (c) => hungPiece((g, ink) => { g.fillStyle = ink(C.gold); D.rect(g, -0.09, -0.2, 0.18, 0.2); g.fillStyle = ink(c); D.ell(g, 0, -0.5, 0.32, 0.32);
+    g.fillStyle = ink(P2.shade(c, 0.3), 'print'); D.rect(g, -0.3, -0.54, 0.6, 0.07); g.fillStyle = ink('#ffffff', 'print'); D.ell(g, -0.12, -0.38, 0.07, 0.05, -0.6); }, { w: 0.8, h: 0.9, name: 'bauble' }),
+  bow: () => hungPiece((g, ink) => { g.fillStyle = ink(C.red); D.ell(g, -0.24, -0.16, 0.26, 0.15, 0.4); D.ell(g, 0.24, -0.16, 0.26, 0.15, -0.4); D.poly(g, [[-0.08, -0.2], [-0.26, -0.68], [-0.1, -0.62], [0, -0.2]]); D.poly(g, [[0.08, -0.2], [0.26, -0.66], [0.12, -0.6], [0, -0.2]]);
+    g.fillStyle = ink('#a3271f'); D.ell(g, 0, -0.16, 0.1, 0.1); }, { w: 1.1, h: 0.8, name: 'bow' }),
+  /** a red ribbon swag w across, hung from y 0 */
+  swag(w) {
+    const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, x = -w / 2 + t * w, sag = 0.55 * Math.abs(Math.sin(t * Math.PI * 3)); pts.push([x, -0.25 - sag]); } for (let i = 24; i >= 0; i--) { const t = i / 24, x = -w / 2 + t * w; pts.push([x, i % 8 === 0 ? 0 : -0.05]); }
+    return [pts, (P) => { P.fill(C.red); P.felt(0.5); P.layer((g) => { for (let i = 0; i <= 3; i++) { const x = -w / 2 + i * w / 3; D.ell(g, x - 0.22, -0.18, 0.24, 0.14, 0.5); D.ell(g, x + 0.22, -0.18, 0.24, 0.14, -0.5); } }, '#a3271f', { lip: 1 }); P.innerShade('#3a0808', { alpha: 0.3, blurPx: 4 }); }];
+  },
+  /** the golden star topper (1.4 across), glowing */
+  star() {
+    const ray = (q0, q1) => Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? q0 : q1; return [Math.cos(a) * q, 0.72 + Math.sin(a) * q]; });
+    return [P2.fromDrawing((g) => D.poly(g, ray(0.3, 0.7)), { w: 1.6, h: 1.6, name: 'star' }),
+      (P) => { P.gradient('#f2cc62', '#d9a03a', 0); P.layer((g) => D.poly(g, ray(0.17, 0.42)), '#ffe08a', { lip: 1 }); P.glow((g) => { g.fillStyle = '#aaa'; D.ell(g, 0, 0.72, 0.45, 0.45); }); }];
+  },
+  /** a present, w x d x h, colour c with ribbon rb: { box, lid: [pts, paint] (the lid's hinge edge at y 0, lying over
+   *  the top toward -y) }; i varies its seed and the toy inside */
+  present(c, rb, w, d, h, i) {
+    const side = (P) => { P.fill(c); P.felt(0.4); P.layer((g) => D.rect(g, -0.15 + P.box.x0 + P.box.w / 2, -1, 0.3, 9), rb, { lip: 1, depth: 0.7 }); P.innerShade(P2.shade(c, -0.5), { alpha: 0.3, blurPx: 5 }); };
+    const inside = (P) => { P.fill('#3a2418'); P.layer((g) => { for (let j = 0; j < 5; j++) D.ell(g, P.box.x0 + 0.2 + j * P.box.w / 5, P.box.y0 + P.box.h / 2 + (j % 2) * 0.1, 0.28, 0.2, j); }, '#f4ead6', { lip: 0.8 }); P.layer((g) => D.ell(g, P.box.x0 + P.box.w / 2, P.box.y0 + P.box.h / 2, 0.24, 0.24), [C.gold, '#3f6fb0', C.red, C.green][i % 4], { lip: 1 }); };
+    const box = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 580 + i * 5, paints: { wall: side, roof: inside }, print: { pxPerUnit: 50, effects: 1 } });
+    const lid = [P2.shape.rect(w + 0.16, d + 0.16).map(([x, y]) => [x, y - 0.08]), (P) => { P.fill(P2.shade(c, 0.12)); P.felt(0.4); P.layer((g) => { D.rect(g, -0.15, -1, 0.3, 9); D.rect(g, -9, (d + 0.16) / 2 - 0.23, 18, 0.3); }, rb, { lip: 1, depth: 0.7 });
+      P.layer((g) => { D.ell(g, -0.28, (d + 0.16) / 2 - 0.08, 0.32, 0.18, 0.5); D.ell(g, 0.28, (d + 0.16) / 2 - 0.08, 0.32, 0.18, -0.5); }, rb, { lip: 1 }); }];
+    return { box, lid };
+  },
+  /** a stocking (1.45 long), colour c with a cuff, hung from its loop */
+  stocking: (c, cuff) => hungPiece((g, ink) => { g.fillStyle = ink(c); D.rect(g, -0.28, -1.15, 0.56, 1.05, 0.1); D.ell(g, 0.18, -1.08, 0.42, 0.26);
+    g.fillStyle = ink(cuff); D.rect(g, -0.36, -0.36, 0.72, 0.36, 0.1); g.fillStyle = ink(C.gold, 'print'); D.ell(g, 0, -0.8, 0.1, 0.1); D.rect(g, -0.02, -0.06, 0.04, 0.08); }, { w: 1.3, h: 1.45, name: 'stocking' }),
+  basket: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#a5774a'); D.poly(g, [[-0.9, 0.9], [0.9, 0.9], [0.7, 0], [-0.7, 0]]); g.fillStyle = ink('#8a5a34'); D.rect(g, -0.95, 0.8, 1.9, 0.18, 0.08);
+    g.fillStyle = ink('#c79254', 'print'); for (let i = 0; i < 4; i++) D.rect(g, -0.7 + i * 0.4, 0.15, 0.2, 0.6); }, { w: 2.2, h: 1.1, name: 'basket' }),
+  train: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.red); D.rect(g, -1.1, 0.25, 1.3, 0.8, 0.08); D.rect(g, -0.8, 1.0, 0.7, 0.55, 0.06); g.fillStyle = ink('#3f6fb0'); D.rect(g, 0.25, 0.25, 0.9, 0.6, 0.08); D.rect(g, 0.75, 0.8, 0.22, 0.42, 0.05); D.rect(g, 0.1, 0.35, 0.25, 0.14);
+    g.fillStyle = ink('#2b2233'); for (const x of [-0.8, -0.3, 0.45, 0.95]) D.ell(g, x, 0.2, 0.2, 0.2); g.fillStyle = ink(C.gold, 'print'); D.rect(g, -0.65, 1.15, 0.4, 0.25); }, { w: 2.6, h: 1.7, name: 'toy train' }),
+  footstool: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6a3a22'); D.rect(g, -0.9, 0, 0.2, 0.7); D.rect(g, 0.7, 0, 0.2, 0.7); g.fillStyle = ink('#3f5f7c'); D.rect(g, -1.1, 0.5, 2.2, 0.6, 0.25); g.fillStyle = ink(C.cream, 'print'); for (let i = 0; i < 4; i++) D.ell(g, -0.75 + i * 0.5, 0.8, 0.08, 0.08); }, { w: 2.4, h: 1.2, name: 'footstool' }),
+};
+
+// ---- the room's pieces: where each stands, its hinge, its size -----------------------------------------------------
 // the desk in the back-left corner: a kneehole desk with the monitor, keyboard and lamp; a stool in front
 function buildDesk() {
   const [dx] = SPOT.desk, w = 4.0, d = 1.9, h = 2.0;
-  const knee = [[1.15, 0], [w - 1.15, 0], [w - 1.15, 1.45], [1.15, 1.45]];
-  const front = (P) => { P.gradient('#a8703f', '#8a5a34', 0); P.felt(0.5); const { g } = P;
-    P.layer((g2) => { D.rect(g2, 0.15, 0.15, 0.9, 1.75, 0.06); D.rect(g2, w - 1.05, 0.15, 0.9, 1.75, 0.06); D.rect(g2, 1.2, 1.5, w - 2.4, 0.38, 0.05); }, '#b98048', { lip: 1 });
-    P.draw(() => { g.fillStyle = C.gold; for (const x of [0.6, w - 0.6]) for (const y of [0.6, 1.4]) D.ell(g, x, y, 0.07, 0.07); D.ell(g, w / 2, 1.69, 0.07, 0.07); }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 6 }); };
-  const desk = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 501, holes: { 0: [knee] }, paints: { wall: [front, plain('#8a5a34'), plain('#7a4a2a'), plain('#8a5a34')], roof: plain('#b98048', 0.05) }, print: { pxPerUnit: 40, effects: 1 } });
-  const dh = popNode(desk, dx, ZB + d + 0.05, h, { order: 1, solid: 0 });
-  const top = desk.userData.top;
+  const desk = ART.desk(w, d, h), dh = popNode(desk, dx, ZB + d + 0.05, h, { order: 1, solid: 0 }), top = desk.userData.top;
   // the monitor: a screen that glows a cool white with the date on it, on a little stand
   const mon = new THREE.Group();
   const screen = makeCard(P2.shape.roundedRect(2.3, 1.6, 0.12), { paper: H.paper, thickness: 0.08, edgeWidth: 0.05, pxPerUnit: 80, seed: 503, back: plain('#2b2a33'), glowColor: '#d8e4ff', folds: [],
@@ -222,82 +369,42 @@ function buildDesk() {
   mon.children[1].position.z = -0.12;
   H.glowing(mon); R.screen = screen;
   H.popup(null, null, { node: mon, height: 2.2, parent: top, x: 0.1, z: -0.35, yaw: 0, order: 1.2 });
-  const kb = card(P2.shape.rect(1.7, 0.16), (P) => { P.fill('#d9d4c8'); P.marks('panel', { color: '#9a9488', alpha: 0.6, size: 0.12, gap: 0.14 }); }, { pxPerUnit: 60 });
-  H.popup(null, null, { node: kb, height: 0.2, parent: top, x: 0.1, z: 0.55, yaw: 0, order: 1.25 });
-  // the desk lamp: a gold stand and a green shade that glows warm underneath
-  const [lp, lpaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6b5030'); D.rect(g, -0.4, 0, 0.8, 0.14, 0.05); P2.fillLimb(g, 0, 0.1, 0.15, 0.7, 0.05, 1.3, 0.09, 0.07);
-    g.fillStyle = ink('#2f6a4a'); D.poly(g, [[-0.55, 1.15], [0.55, 1.15], [0.3, 1.7], [-0.3, 1.7]]); g.fillStyle = ink(C.gold, 'print'); D.rect(g, -0.55, 1.15, 1.1, 0.07); }, { w: 1.3, h: 1.85, name: 'desk lamp' });
-  const lampH = H.popup(lp, (P) => { lpaint(P); P.glow((g) => { g.fillStyle = '#ffffff'; D.rect(g, -0.5, 1.15, 1.0, 0.1); }); }, { parent: top, x: -1.45, z: -0.3, yaw: 0.25, order: 1.3, cross: 'half' });
-  H.glowing(lampH.group);
-  const books = card(P2.fromDrawing((g) => { D.rect(g, -0.5, 0, 0.25, 0.8); D.rect(g, -0.27, 0, 0.24, 0.9); D.rect(g, -0.05, 0, 0.25, 0.72); }, { w: 1.2, h: 1.0, name: 'books' }), (P) => { const { g } = P; P.draw(() => { [['#3f6fb0', -0.5, 0.22, 0.8], [C.red, -0.26, 0.2, 0.9], ['#e2b25a', -0.04, 0.24, 0.72]].forEach(([c, x, w2, h2]) => { g.fillStyle = c; g.fillRect(x, 0, w2, h2); g.fillStyle = 'rgba(255,240,210,0.7)'; g.fillRect(x + 0.04, h2 * 0.7, w2 - 0.08, 0.06); }); }); P.innerShade('#1a0c06', { alpha: 0.3, blurPx: 3 }); });
-  H.popup(null, null, { node: books, height: 0.9, parent: top, x: 1.5, z: -0.35, yaw: -0.2, order: 1.35 });
-  // the stool he sits on
-  const [sp, spaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#7a4a2a'); D.rect(g, -0.55, 0, 0.16, 1.15); D.rect(g, 0.39, 0, 0.16, 1.15); D.rect(g, -0.5, 0.45, 1.0, 0.12);
-    g.fillStyle = ink(C.red); D.rect(g, -0.75, 1.0, 1.5, 0.3, 0.14); }, { w: 1.7, h: 1.4, name: 'stool' });
-  pop(sp, spaint, SPOT.desk[0], SPOT.desk[1] + 0.1, { cross: true, yaw: 0.6, order: 1.1 });
+  H.popup(null, null, { node: make(ART.keyboard(), { pxPerUnit: 60 }), height: 0.2, parent: top, x: 0.1, z: 0.55, yaw: 0, order: 1.25 });
+  H.glowing(popArt(ART.lamp(), { parent: top, x: -1.45, z: -0.3, yaw: 0.25, order: 1.3, cross: 'half' }).group);
+  H.popup(null, null, { node: make(ART.books()), height: 0.9, parent: top, x: 1.5, z: -0.35, yaw: -0.2, order: 1.35 });
+  pop(ART.stool(), SPOT.desk[0], SPOT.desk[1] + 0.1, { cross: true, yaw: 0.6, order: 1.1 });   // the stool he sits on
   R.desk = dh; H.walk.solid(...W(dx, ZB + 0.9), 1.2);
 }
 
 function buildShelf() {
   const w = 4.2, d = 1.1, h = 7.0;
-  const front = (P) => { const { g, r: pr } = P; P.fill('#5a3420'); P.felt(0.5);
-    const rows = [0.5, 2.1, 3.7, 5.3];
-    for (const y of rows) { let x = 0.25; P.layer((g2) => { x = 0.25; while (x < w - 0.5) { const bw = 0.2 + pr() * 0.18, bh = 1.0 + pr() * 0.38; g2.fillStyle = ['#3f6fb0', C.red, '#e2b25a', C.green, '#7a4a8a', C.cream][Math.floor(pr() * 6)]; if (pr() < 0.12) { x += 0.4; continue; } D.rect(g2, x, y + 0.12, bw, bh); x += bw + 0.04; } }, C.red, { lip: 0.8, depth: 0.7 }); }
-    P.layer((g2) => { for (const y of [...rows, 6.9]) D.rect(g2, -0.2, y, w + 0.4, 0.14); D.rect(g2, -0.2, 0, 0.26, h); D.rect(g2, w - 0.06, 0, 0.26, h); }, '#9a6440', { lip: 1, depth: 1 });
-    P.layer((g2) => { D.ell(g2, w - 0.9, 5.75, 0.38, 0.3); }, '#c0703a', { lip: 1 });                                     // a little pot plant
-    P.layer((g2) => { for (let i = 0; i < 5; i++) P2.fillLeaf(g2, w - 0.9, 5.95, 0.6, Math.PI / 2 + (i - 2) * 0.4, 0.35); }, C.green, { lip: 0.8 });
-    P.innerShade('#1a0c06', { alpha: 0.3, blurPx: 8 }); };
-  const shelf = prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h, paper: H.paper, seed: 511, paints: { wall: [front, plain('#7a4a2a'), plain('#6a3a22'), plain('#7a4a2a')], roof: plain('#9a6440') }, print: { pxPerUnit: 40, effects: 1 } });
-  popNode(shelf, X0 + d + 0.05, -0.2, h, { yaw: Math.PI / 2, order: 1, solid: 0 });
+  popNode(ART.shelf(w, d, h), X0 + d + 0.05, -0.2, h, { yaw: Math.PI / 2, order: 1, solid: 0 });
   H.walk.solid(...W(X0 + 0.6, -0.2), 2.3);
 }
 
 function buildSofa() {
-  const [sx] = SPOT.sofa, w = 6.4, d = 2.1, h = 1.15, back = ZB + 0.25;
-  const cushion = (P) => { P.gradient('#b8402e', '#9e2f24', 0); P.felt(0.6); const { g } = P; P.draw(() => { g.fillStyle = 'rgba(60,10,8,0.3)'; for (const x of [-w / 6, w / 6]) g.fillRect(x - 0.04, 0, 0.08, 9); }); P.innerShade('#3a0808', { alpha: 0.35, blurPx: 10 }); };
-  const base = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 521, paints: { wall: cushion, roof: (P) => { cushion(P); P.layer((g) => { D.rect(g, -w / 2 + 0.2, 0.2, w / 2 - 0.3, d - 0.4, 0.25); D.rect(g, 0.1, 0.2, w / 2 - 0.3, d - 0.4, 0.25); }, '#c24a36', { lip: 1 }); } }, print: { pxPerUnit: 36, effects: 1 } });
-  popNode(base, sx, back + d + 0.05, h, { order: 1 });
-  const [bp, bpaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#9e2f24'); D.rect(g, -w / 2, 0, w, 2.7, 0.5);
-    g.fillStyle = ink('#c24a36'); D.rect(g, -w / 2 + 0.3, 1.0, w / 2 - 0.4, 1.5, 0.4); D.rect(g, 0.1, 1.0, w / 2 - 0.4, 1.5, 0.4);
-    g.fillStyle = ink(C.cream); D.rect(g, -w / 2 + 0.6, 1.2, 1.1, 0.9, 0.3); g.fillStyle = ink(C.green); D.rect(g, w / 2 - 1.7, 1.2, 1.1, 0.9, 0.3);
-    g.fillStyle = ink(C.red, 'print'); D.poly(g, [[-w / 2 + 1.15, 1.3], [-w / 2 + 1.45, 1.65], [-w / 2 + 1.15, 2.0], [-w / 2 + 0.85, 1.65]]); }, { w: w + 0.2, h: 2.8, name: 'sofa back' });
-  pop(bp, bpaint, sx, back, { order: 0.9 });
-  const arm = (s) => { const a = prismFold([[-0.4, 0], [0.4, 0], [0.4, -d - 0.2], [-0.4, -d - 0.2]], { h: 1.8, paper: H.paper, seed: 530 + s, paints: { wall: cushion, roof: plain('#b8402e') }, print: { pxPerUnit: 36, effects: 1 } });
-    popNode(a, sx + s * (w / 2 + 0.35), back + d + 0.25, 1.8, { order: 1.05 }); };
-  arm(-1); arm(1);
+  const [sx] = SPOT.sofa, w = 6.4, d = 2.1, h = 1.15, armH = 1.8, back = ZB + 0.25, sofa = ART.sofa(w, d, h);
+  popNode(sofa.seat, sx, back + d + 0.05, h, { order: 1 });
+  pop(sofa.back, sx, back, { order: 0.9 });
+  for (const s of [-1, 1]) popNode(sofa.arm(s, armH), sx + s * (w / 2 + 0.35), back + d + 0.25, armH, { order: 1.05 });
   for (const dx of [-1.8, 1.8]) H.walk.solid(...W(sx + dx, back + 0.3), 0.9);
 }
 
 // the fireplace: a chimney breast, a brick surround with the firebox, a mantel shelf, the fire and the clock above it
 function buildFire() {
-  const { x, w, d } = FIRE;
-  const front = (P) => { const { g } = P;
-    paintWall(P, { w });
-    P.layer((g2) => D.rect(g2, 0.0, 0, w, 3.5), BRICK, { lip: 0.8, depth: 1.2 });
-    P.marks('brick', { color: '#4a2214', alpha: 0.5, size: 0.16, region: { x0: 0, x1: w, y0: 0.3, y1: 3.4 } });
-    P.layer((g2) => { g2.beginPath(); g2.moveTo(w / 2 - 1.4, 0.3); g2.lineTo(w / 2 - 1.4, 1.6); g2.quadraticCurveTo(w / 2, 3.0, w / 2 + 1.4, 1.6); g2.lineTo(w / 2 + 1.4, 0.3); g2.closePath(); g2.fill(); }, '#2a140e', { lip: 0, shadow: 0, shade: 0 });
-    P.layer((g2) => { g2.fillStyle = '#5a3220'; D.rect(g2, w / 2 - 1.0, 0.3, 2.0, 0.32, 0.14); g2.fillStyle = '#6b3d22'; D.rect(g2, w / 2 - 0.7, 0.55, 1.4, 0.3, 0.12); }, '#6b3d22');
-    P.layer((g2) => D.rect(g2, -0.2, 0, w + 0.4, 0.32), '#8d93a3', { lip: 1 });
-    P.glow((g2) => { g2.fillStyle = '#7a4a20'; g2.beginPath(); g2.ellipse(w / 2, 0.8, 1.2, 0.7, 0, 0, TAU); g2.fill(); }); };
-  const breast = prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h: WH, paper: H.paper, seed: 541, paints: { wall: [front, wallBack, wallBack, wallBack], roof: plain(CREAM) }, print: { pxPerUnit: 40, effects: 1 } });
-  const fh = popNode(breast, x, ZB + d + 0.04, WH, { order: 0.2, sight: false });
+  const { x, w, d } = FIRE, fp = ART.fireplace(w, d, WH);
+  const fh = popNode(fp.breast, x, ZB + d + 0.04, WH, { order: 0.2, sight: false });
   H.glowing(fh.group);
   H.walk.solid(...W(x, ZB + 0.4), 3.0);
   const zf = ZB + d + 0.06;
   // the mantel shelf: a wooden ledge standing proud of the breast
-  const mantel = card(P2.shape.rect(w + 0.6, 0.75), plain('#7a4526', 0.06), { folds: [] }); mantel.rotation.x = -Math.PI / 2; mantel.position.set(...lw(x, 3.55, zf - 0.02)); H.scene.add(mantel);
-  const mface = card(P2.shape.rect(w + 0.6, 0.34), (P) => { P.fill('#8a5030'); P.felt(0.5); P.layer((g) => D.rect(g, -w / 2 - 0.3, 0.06, w + 0.6, 0.06), '#a8683e', { lip: 1, depth: 0.5 }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 3 }); }, { folds: [] });
+  const mantel = make(fp.shelf, { folds: [] }); mantel.rotation.x = -Math.PI / 2; mantel.position.set(...lw(x, 3.55, zf - 0.02)); H.scene.add(mantel);
+  const mface = make(fp.face, { folds: [] });
   mface.position.set(...lw(x, 3.22, zf + 0.74)); H.scene.add(mface); R.mantelY = 3.22; R.mantelZ = zf + 0.78;
   // the fire: three flames in the firebox, flickering
-  const flame = (h) => { const pts = P2.fromDrawing((g) => P2.fillLeaf(g, 0, 0, h, Math.PI / 2, 0.44), { w: h * 0.9, h: h * 1.02, name: 'flame' });
-    return makeCard(pts, { paper: H.paper, thickness: 0.05, edgeWidth: 0.04, pxPerUnit: 60, seed: 5, folds: [], contact: { amount: 0, height: 0.4 }, glow: 1.2,
-      paint: (P) => { P.fill('#f07f24'); P.layer((g) => P2.fillLeaf(g, 0, h * 0.05, h * 0.62, Math.PI / 2, 0.4), '#ffd24a', { lip: 0, shadow: 0.5 }); P.glow((g) => P2.fillLeaf(g, 0, 0, h, Math.PI / 2, 0.44)); } }); };
-  for (const [ddx, h, ddz] of [[-0.5, 1.0, 0.1], [0.05, 1.45, 0.18], [0.55, 0.95, 0.26]]) { const m = flame(h); m.position.set(...lw(x + ddx, 0.55, zf + ddz)); H.scene.add(m); FLAMES.push(m); }
+  for (const [ddx, h, ddz] of [[-0.5, 1.0, 0.1], [0.05, 1.45, 0.18], [0.55, 0.95, 0.26]]) { const m = ART.flame(h); m.position.set(...lw(x + ddx, 0.55, zf + ddz)); H.scene.add(m); FLAMES.push(m); }
   // the clock over the mantel: a printed face and three hands on one axle (they turn, nothing else moves)
-  const face = card(P2.shape.ngon(24, 1.15), (P) => { const { g } = P; P.fill('#6b3d22'); P.layer((g2) => D.ell(g2, 0, 0, 0.98, 0.98), '#f4ead6', { lip: 0.8, depth: 1 });
-    P.draw(() => { for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, big = i % 5 === 0, r0 = big ? 0.74 : 0.82; g.fillStyle = '#2b2233'; g.save(); g.translate(Math.sin(a) * r0, Math.cos(a) * r0); g.rotate(-a); g.fillRect(-0.02 * (big ? 1.6 : 1), 0, 0.04 * (big ? 1.6 : 1), big ? 0.13 : 0.06); g.restore(); }
-      [['12', 0, 0.55], ['3', 0.56, 0], ['6', 0, -0.56], ['9', -0.56, 0]].forEach(([s, tx, ty]) => printText(g, s, tx, ty, 0.24, '#2b2233', { weight: 'bold' })); }); }, { folds: [], pxPerUnit: 90 });
-  const cg = new THREE.Group(); cg.position.set(...lw(x, 7.1, zf + 0.06)); cg.add(face); H.scene.add(cg);
+  const cg = new THREE.Group(); cg.position.set(...lw(x, 7.1, zf + 0.06)); cg.add(make(ART.clock(), { folds: [], pxPerUnit: 90 })); H.scene.add(cg);
   const hand = (len, wid, col, seed) => { const pts = P2.fromDrawing((g) => { g.translate(0, 0.3); D.rect(g, -wid / 2, -0.16, wid, len + 0.16, wid / 2); D.ell(g, 0, 0, wid * 1.1, wid * 1.1); }, { w: wid * 3 + 0.2, h: len + 0.5, name: 'hand' });
     const piv = new THREE.Group(); piv.add(sink(card(pts, (P) => { P.fill(col); P.innerShade('#000000', { alpha: 0.25, blurPx: 2 }); }, { folds: [], pxPerUnit: 90, thickness: 0.04, edgeWidth: 0.02, seed }), 0.3)); cg.add(piv); return piv; };
   clock = { hour: hand(0.5, 0.12, '#2b2233', 551), min: hand(0.78, 0.08, '#2b2233', 552), sec: hand(0.85, 0.04, C.red, 553) };
@@ -308,24 +415,13 @@ function buildFire() {
 
 // the cupboard by the front of the right wall: two doors that swing open on the boxes of decorations inside
 function buildCupboard() {
-  const w = 4.0, d = 1.4, h = 6.2, [, cz] = SPOT.cupboard;
-  const inside = (P) => { const { g } = P; P.fill('#55331f'); P.felt(0.4);
-    P.layer((g2) => { for (const y of [0.15, 2.2, 4.2]) D.rect(g2, 0, y, w, 0.16); }, '#7a4a2a', { lip: 1 });
-    const boxes = [[0.25, 0.31, 1.7, 1.25, '#b98a5a'], [2.05, 0.31, 1.7, 1.45, '#a87a4a'], [0.35, 2.36, 1.5, 1.2, '#b98a5a'], [2.0, 2.36, 1.8, 1.0, C.red], [0.6, 4.36, 2.6, 1.1, '#a87a4a']];
-    P.layer((g2) => { for (const [bx, by, bw, bh, c] of boxes) { g2.fillStyle = c; D.rect(g2, bx, by, bw, bh, 0.05); } }, '#b98a5a', { lip: 1, depth: 1 });
-    P.layer((g2) => { for (const [bx, by, bw, bh] of boxes) D.rect(g2, bx + 0.15, by + bh * 0.25, bw - 0.3, bh * 0.45, 0.04); }, C.cream, { lip: 0.6, depth: 0.6 });
-    P.draw(() => { for (const [bx, by, bw, bh] of boxes) { printText(g, 'CHRISTMAS', bx + bw / 2, by + bh * 0.56, Math.min(0.2, bw * 0.11), '#a3271f', { weight: 'bold' }); printText(g, 'Decorations', bx + bw / 2, by + bh * 0.36, Math.min(0.17, bw * 0.095), '#2b2233', { italic: true }); } });
-    P.innerShade('#000000', { alpha: 0.4, blurPx: 10 }); };
-  const body = prismFold([[0, 0], [w, 0], [w, -d], [0, -d]], { h, paper: H.paper, seed: 561, paints: { wall: [inside, plain('#7a4a2a'), plain('#6a3a22'), plain('#7a4a2a')], roof: plain('#9a6440') }, print: { pxPerUnit: 44, effects: 1 } });
-  const ch = popNode(body, X1 - d - 0.05, cz - w / 2, h, { yaw: -Math.PI / 2, order: 1, solid: 0 });
+  const w = 4.0, d = 1.4, h = 6.2, [, cz] = SPOT.cupboard, cb = ART.cupboard(w, d, h);
+  const ch = popNode(cb.body, X1 - d - 0.05, cz, h, { yaw: -Math.PI / 2, order: 1, solid: 0 });
   H.walk.solid(...W(X1 - 0.7, cz), 2.2);
-  // the doors, hinged on the cabinet's outer edges, in the cabinet's own frame (its front wall at local z 0)
+  // the doors, hinged on the cabinet's outer edges, in the cabinet's own frame (its front wall at local z 0, centred in x)
   const front = ch.pivot.children[0];
-  // the left door spans x 0 .. w/2 of its pivot, the right one -w/2 .. 0; the knobs meet in the middle
-  const doorPaint = (s) => (P) => { const { g } = P, x0 = s < 0 ? 0 : -w / 2; P.gradient('#a8703f', '#8a5a34', 0); P.felt(0.5); P.layer((g2) => { D.rect(g2, x0 + 0.3, 0.4, w / 2 - 0.6, h * 0.42, 0.08); D.rect(g2, x0 + 0.3, h * 0.5, w / 2 - 0.6, h * 0.42, 0.08); }, '#b98048', { lip: 1 });
-    P.draw(() => { g.fillStyle = C.gold; D.ell(g, s < 0 ? w / 2 - 0.22 : -w / 2 + 0.22, h * 0.48, 0.1, 0.1); }); P.innerShade('#2a1408', { alpha: 0.3, blurPx: 6 }); };
-  R.cupDoors = [-1, 1].map((s) => { const piv = new THREE.Group(); piv.position.set(s < 0 ? 0 : w, 0, 0.06); front.add(piv);
-    const c = card(P2.shape.rect(w / 2, h).map(([x2, y]) => [x2 + (s < 0 ? w / 4 : -w / 4), y]), doorPaint(s), { folds: [], back: plain('#7a4a2a') }); piv.add(c);
+  R.cupDoors = [-1, 1].map((s) => { const piv = new THREE.Group(); piv.position.set(s / 2 * w, 0, 0.06); front.add(piv);
+    const c = make(cb.door(s), { folds: [], back: plain('#7a4a2a') }); c.position.x = s < 0 ? w / 4 : -w / 4; piv.add(c);   // the leaf spans out from its hinge
     return mover((p) => { piv.rotation.y = s * 1.9 * p; }, 0.4); });
 }
 
@@ -347,10 +443,7 @@ function buildDoor() {
   R.door = mover((p) => { piv.rotation.y = -Math.PI / 2 - 1.3 * p; }, 0.5);
   R.doorCard = door;
   // the wreath, hung on the door's room side
-  const [wp, wpaint] = hungPiece((g, ink) => { g.fillStyle = ink(C.green); g.beginPath(); g.arc(0, -0.75, 0.62, 0, TAU); g.arc(0, -0.75, 0.32, 0, TAU, true); g.fill('evenodd');
-    g.fillStyle = ink(C.red); D.ell(g, -0.2, -0.22, 0.2, 0.13, 0.5); D.ell(g, 0.2, -0.22, 0.2, 0.13, -0.5); D.ell(g, 0, -0.22, 0.09, 0.09); D.rect(g, -0.06, -0.12, 0.12, 0.12);
-    g.fillStyle = ink(C.red, 'print'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; D.ell(g, Math.cos(a) * 0.47, -0.75 + Math.sin(a) * 0.47, 0.06, 0.06); } }, { w: 1.5, h: 1.5, name: 'wreath' });
-  const wreath = sink(card(wp, wpaint, { back: (P) => { P.gradient('#7a3a24', '#5e2a1a', 0); }, folds: [] }), 1.5);
+  const wreath = sink(make(ART.wreath(), { back: (P) => { P.gradient('#7a3a24', '#5e2a1a', 0); }, folds: [] }), 1.5);
   R.decor.wreath = [hang(wreath, door, wd / 2, h * 0.82, 0.12)];
 }
 
@@ -358,42 +451,24 @@ function buildDoor() {
 let F = null, treeMat = null;
 function buildTree(S) {
   F = fir(P2.rng(77), { w: 4.4, h: 6.9, tiers: 5 });
-  const paint = (P) => { const { r: pr } = P, green = '#2e6b45';
-    P.fill(P2.shade(green, -0.25)); P.felt(1);
-    P.layer((g) => g.fillRect(-F.tw / 2 - 0.05, -1, F.tw + 0.1, F.tH + 1 + F.th * 0.3), '#6b4226', { lip: 0.6 });
-    F.T.forEach((t, k) => { const n = Math.max(3, Math.round(t.hw * 2 / (F.w * 0.2))), sw = t.hw * 2.1 / n, dep = Math.min(sw * 0.3, F.th * 0.14), x0 = -t.hw * 1.05;
-      P.layer((g) => { g.beginPath(); g.moveTo(x0, t.yb + dep); for (let i = 0; i < n; i++) g.quadraticCurveTo(x0 + (i + 0.5) * sw, t.yb - dep, x0 + (i + 1) * sw, t.yb + dep); g.lineTo(0, t.top + 0.5); g.closePath(); g.fill(); },
-        k % 2 ? P2.mix(green, '#7fae7a', 0.18) : green, { rim: 0.5, lip: 0.7, rimColor: '#9cc49a' });
-      P.draw((g) => { for (const [col, m] of [[P2.mix(green, '#dfe9a8', 0.45), 9], [P2.shade(green, -0.4), 7]]) { g.fillStyle = col;
-        for (let i = 0; i < m; i++) { const u = (pr() - 0.5) * 1.6, y = t.yb + dep * 1.6 + pr() * (t.yv - t.yb) * 0.7; P2.fillLeaf(g, u * t.hw * (t.top + 0.5 - y) / (t.top + 0.5 - t.yb) * 0.85, y, (t.yv - t.yb) * 0.22, -Math.PI / 2 + u * 0.5, 0.18); } } }); });
-    P.innerShade(P2.shade(green, -0.6), { alpha: 0.3, blurPx: 10 }); };
-  treeMat = H.printed(F.pts, paint, { cross: true });
+  const [pts, paint] = ART.tree(F);
+  treeMat = H.printed(pts, paint, { cross: true });
   const [tx, tz] = SPOT.tree;
-  const th = R.tree = S.keepFlat(pop(F.pts, null, tx, tz, { materials: treeMat, cross: 'half', yaw: -0.18, order: 2, solid: 1.4 }));
-  const [pp, ppaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#b8402e'); D.poly(g, [[-0.75, 1.05], [0.75, 1.05], [0.6, 0], [-0.6, 0]]); g.fillStyle = ink(C.gold); D.rect(g, -0.82, 0.82, 1.64, 0.26, 0.06); g.fillStyle = ink(C.cream, 'print'); D.ell(g, 0, 0.45, 0.14, 0.14); }, { w: 1.8, h: 1.2, name: 'pot' });
-  R.pot = S.keepFlat(pop(pp, ppaint, tx + 0.12, tz + 0.55, { yaw: -0.18, order: 2.1 }));
+  const th = R.tree = S.keepFlat(pop([pts, null], tx, tz, { materials: treeMat, cross: 'half', yaw: -0.18, order: 2, solid: 1.4 }));
+  R.pot = S.keepFlat(pop(ART.pot(), tx + 0.12, tz + 0.55, { yaw: -0.18, order: 2.1 }));
   const A = th.pivot.children[0].children[0];                                            // the tree's front plane
   // the decorations, every one on its own hook, folded up against the tree (their backs printed green)
   const tierSpot = (k, u, f = 0.55) => { const t = F.T[k], y = t.yb + (t.yv - t.yb) * f, a = t.hw * (t.top + 0.5 - y) / (t.top + 0.5 - t.yb) * 0.82; return [u * a, y]; };
-  const z = 0.32;
-  const bell = hungPiece((g, ink) => { g.fillStyle = ink(C.gold); g.beginPath(); g.moveTo(-0.32, -0.62); g.quadraticCurveTo(-0.3, -0.15, 0, -0.12); g.quadraticCurveTo(0.3, -0.15, 0.32, -0.62); g.closePath(); g.fill(); D.rect(g, -0.36, -0.7, 0.72, 0.12, 0.05);
-    g.fillStyle = ink('#b8862a'); D.ell(g, 0, -0.74, 0.08, 0.08); g.fillStyle = ink(C.red); D.ell(g, -0.12, -0.1, 0.13, 0.08, 0.5); D.ell(g, 0.12, -0.1, 0.13, 0.08, -0.5); D.rect(g, -0.04, -0.12, 0.08, 0.12); }, { w: 0.9, h: 0.95, name: 'bell' });
-  const bellMat = card(bell[0].map(([x, y]) => [x, y]), bell[1], { back: greenBack, folds: [], pxPerUnit: 70 }).material;
-  const mk = (pts, mat, name) => { const m = makeCard(pts, { materials: mat, thickness: 0.06 }); m.name = name; return m; };
-  R.decor.bells = [[1, -0.62], [2, 0.7], [3, -0.4]].map(([k, u], i) => { const [x, y] = tierSpot(k, u, 0.42); return hang(sink(mk(bell[0], bellMat, 'bell'), 0.95), A, x, y, z); });
-  const bauble = (c) => { const [pts, paint] = hungPiece((g, ink) => { g.fillStyle = ink(C.gold); D.rect(g, -0.09, -0.2, 0.18, 0.2); g.fillStyle = ink(c); D.ell(g, 0, -0.5, 0.32, 0.32);
-      g.fillStyle = ink(P2.shade(c, 0.3), 'print'); D.rect(g, -0.3, -0.54, 0.6, 0.07); g.fillStyle = ink('#ffffff', 'print'); D.ell(g, -0.12, -0.38, 0.07, 0.05, -0.6); }, { w: 0.8, h: 0.9, name: 'bauble' });
-    return [pts, card(pts, paint, { back: greenBack, folds: [], pxPerUnit: 70 }).material]; };
-  R.baubles = [C.red, '#3f6fb0', C.cream, '#7a4a8a', C.gold].map(bauble);
+  const z = 0.32, onTree = { back: greenBack, folds: [], pxPerUnit: 70 };
+  const bell = share(ART.bell(), onTree);
+  R.decor.bells = [[1, -0.62], [2, 0.7], [3, -0.4]].map(([k, u]) => { const [x, y] = tierSpot(k, u, 0.42); return hang(sink(bell('bell'), 0.95), A, x, y, z); });
+  R.baubles = [C.red, '#3f6fb0', C.cream, '#7a4a8a', C.gold].map((c) => share(ART.bauble(c), onTree));
   const bSpots = [[0, -0.15], [0, 0.45], [0, 0.85], [1, -0.85], [1, 0.25], [2, -0.2], [3, 0.5], [4, -0.3], [2, -0.8]];
-  R.decor.baubles = bSpots.map(([k, u], i) => { const [x, y] = tierSpot(k, u, 0.3 + (i % 2) * 0.12), [pts, mat] = R.baubles[i % 5]; return hang(sink(mk(pts, mat, 'bauble'), 0.9), A, x, y, z + 0.04 * (i % 2)); });
+  R.decor.baubles = bSpots.map(([k, u], i) => { const [x, y] = tierSpot(k, u, 0.3 + (i % 2) * 0.12); return hang(sink(R.baubles[i % 5]('bauble'), 0.9), A, x, y, z + 0.04 * (i % 2)); });
   // red ribbons: bows on the tree, and a swag over the window
-  const [bwp, bwpaint] = hungPiece((g, ink) => { g.fillStyle = ink(C.red); D.ell(g, -0.24, -0.16, 0.26, 0.15, 0.4); D.ell(g, 0.24, -0.16, 0.26, 0.15, -0.4); D.poly(g, [[-0.08, -0.2], [-0.26, -0.68], [-0.1, -0.62], [0, -0.2]]); D.poly(g, [[0.08, -0.2], [0.26, -0.66], [0.12, -0.6], [0, -0.2]]);
-    g.fillStyle = ink('#a3271f'); D.ell(g, 0, -0.16, 0.1, 0.1); }, { w: 1.1, h: 0.8, name: 'bow' });
-  const bowMat = card(bwp, bwpaint, { back: greenBack, folds: [], pxPerUnit: 70 }).material;
-  R.decor.ribbons = [[0, 0.62], [1, -0.4], [2, 0.35], [3, -0.85]].map(([k, u]) => { const [x, y] = tierSpot(k, u, 0.72); return hang(sink(mk(bwp, bowMat, 'bow'), 0.8), A, x, y, z + 0.06); });
-  { const sw = WIN.x1 - WIN.x0 + 1.6, pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, x = -sw / 2 + t * sw, sag = 0.55 * Math.abs(Math.sin(t * Math.PI * 3)); pts.push([x, -0.25 - sag]); } for (let i = 24; i >= 0; i--) { const t = i / 24, x = -sw / 2 + t * sw; pts.push([x, i % 8 === 0 ? 0 : -0.05]); }
-    const swag = card(pts, (P) => { P.fill(C.red); P.felt(0.5); P.layer((g) => { for (let i = 0; i <= 3; i++) { const x = -sw / 2 + i * sw / 3; D.ell(g, x - 0.22, -0.18, 0.24, 0.14, 0.5); D.ell(g, x + 0.22, -0.18, 0.24, 0.14, -0.5); } }, '#a3271f', { lip: 1 }); P.innerShade('#3a0808', { alpha: 0.3, blurPx: 4 }); }, { back: wallBack, folds: [] });
+  const bow = share(ART.bow(), onTree);
+  R.decor.ribbons = [[0, 0.62], [1, -0.4], [2, 0.35], [3, -0.85]].map(([k, u]) => { const [x, y] = tierSpot(k, u, 0.72); return hang(sink(bow('bow'), 0.8), A, x, y, z + 0.06); });
+  { const swag = make(ART.swag(WIN.x1 - WIN.x0 + 1.6), { back: wallBack, folds: [] });
     const g = new THREE.Group(); g.position.set(...lw((WIN.x0 + WIN.x1) / 2, 0, ZB + 0.62)); H.scene.add(g);
     R.decor.ribbons.push(hang(swag, g, 0, WIN.y1 + 0.45, 0)); }
   // fairy lights: three strings swagged across the tree, their bulbs dull until the lights come on
@@ -405,9 +480,7 @@ function buildTree(S) {
     bulbs(str, list, 0.05);
     return hang(str, A, 0, y, z + 0.1 + i * 0.03); });
   // the golden star on top, folded down over the top tier until it flips up
-  const star = P2.fromDrawing((g) => D.poly(g, Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 0.3 : 0.7; return [Math.cos(a) * q, 0.72 + Math.sin(a) * q]; })), { w: 1.6, h: 1.6, name: 'star' });
-  const starCard = card(star, (P) => { P.gradient('#f2cc62', '#d9a03a', 0); P.layer((g) => D.poly(g, Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 0.17 : 0.42; return [Math.cos(a) * q, 0.72 + Math.sin(a) * q]; })), '#ffe08a', { lip: 1 });
-    P.glow((g) => { g.fillStyle = '#aaa'; D.ell(g, 0, 0.72, 0.45, 0.45); }); }, { back: greenBack, folds: [], pxPerUnit: 70 });
+  const starCard = make(ART.star(), onTree);
   H.glowing(starCard);
   R.decor.star = [hang(starCard, A, 0, F.h - 0.35, 0.12, { from: -Math.PI + 0.07 })];
   // hooks for the play (bare spots where a dragged ornament can hang)
@@ -415,13 +488,10 @@ function buildTree(S) {
   R.treeA = A;
   // the presents: little boxes that rise beneath the tree, each with a lid that folds open (play)
   const gift = (c, rb, w, d, h, lx, lz, yaw, i) => {
-    const side = (P) => { P.fill(c); P.felt(0.4); P.layer((g) => D.rect(g, -0.15 + P.box.x0 + P.box.w / 2, -1, 0.3, 9), rb, { lip: 1, depth: 0.7 }); P.innerShade(P2.shade(c, -0.5), { alpha: 0.3, blurPx: 5 }); };
-    const inside = (P) => { P.fill('#3a2418'); P.layer((g) => { for (let j = 0; j < 5; j++) D.ell(g, P.box.x0 + 0.2 + j * P.box.w / 5, P.box.y0 + P.box.h / 2 + (j % 2) * 0.1, 0.28, 0.2, j); }, '#f4ead6', { lip: 0.8 }); P.layer((g) => D.ell(g, P.box.x0 + P.box.w / 2, P.box.y0 + P.box.h / 2, 0.24, 0.24), [C.gold, '#3f6fb0', C.red, C.green][i % 4], { lip: 1 }); };
-    const box = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, paper: H.paper, seed: 580 + i * 5, paints: { wall: side, roof: inside }, print: { pxPerUnit: 50, effects: 1 } });
+    const art = ART.present(c, rb, w, d, h, i), box = art.box;
     const gh = S.keepFlat(popNode(box, lx, lz, h, { yaw, order: 3 + i * 0.1 }));
     // the lid: hinged on the box's back top edge, lying shut over the top; it flips back to open
-    const lid = card(P2.shape.rect(w + 0.16, d + 0.16).map(([x, y]) => [x, y - 0.08]), (P) => { P.fill(P2.shade(c, 0.12)); P.felt(0.4); P.layer((g) => { D.rect(g, -0.15, -1, 0.3, 9); D.rect(g, -9, (d + 0.16) / 2 - 0.23, 18, 0.3); }, rb, { lip: 1, depth: 0.7 });
-      P.layer((g) => { D.ell(g, -0.28, (d + 0.16) / 2 - 0.08, 0.32, 0.18, 0.5); D.ell(g, 0.28, (d + 0.16) / 2 - 0.08, 0.32, 0.18, -0.5); }, rb, { lip: 1 }); }, { back: (P) => P.fill(P2.shade(c, -0.2)), folds: [], pxPerUnit: 50 });
+    const lid = make(art.lid, { back: (P) => P.fill(P2.shade(c, -0.2)), folds: [], pxPerUnit: 50 });
     const piv = new THREE.Group(); piv.position.set(0, h + 0.04, -d); box.add(piv); piv.add(lid);
     const lm = mover((p) => { piv.rotation.x = Math.PI / 2 - 1.95 * p; }, 0.3);
     R.presents.push({ h: gh, lid: lm, box, at: [lx, lz], open: false });
@@ -432,10 +502,8 @@ function buildTree(S) {
   gift(C.gold, C.red, 1.2, 1.0, 1.2, gx + 1.0, gz + 1.6, -0.3, 2);
   gift(C.green, C.red, 0.9, 0.9, 0.7, gx + 2.1, gz + 1.0, -0.5, 3);
   // stockings on the mantel: lying on the shelf, they flop over its edge and hang
-  const stocking = (c, cuff, name) => hungPiece((g, ink) => { g.fillStyle = ink(c); D.rect(g, -0.28, -1.15, 0.56, 1.05, 0.1); D.ell(g, 0.18, -1.08, 0.42, 0.26);
-    g.fillStyle = ink(cuff); D.rect(g, -0.36, -0.36, 0.72, 0.36, 0.1); g.fillStyle = ink(C.gold, 'print'); D.ell(g, 0, -0.8, 0.1, 0.1); D.rect(g, -0.02, -0.06, 0.04, 0.08); }, { w: 1.3, h: 1.45, name });
-  R.decor.stockings = [[C.red, C.cream, -1.6], [C.green, C.cream, 0], ['#f4ead6', C.red, 1.6]].map(([c, cuff, dx], i) => { const [pts, paint] = stocking(c, cuff, 'stocking');
-    const sc = sink(card(pts, paint, { back: plain('#7a4526', 0.04), folds: [], pxPerUnit: 60 }), 1.45); const g = new THREE.Group(); g.position.set(...lw(FIRE.x + dx, R.mantelY + 0.1, R.mantelZ)); H.scene.add(g);
+  R.decor.stockings = [[C.red, C.cream, -1.6], [C.green, C.cream, 0], ['#f4ead6', C.red, 1.6]].map(([c, cuff, dx]) => {
+    const sc = sink(make(ART.stocking(c, cuff), { back: plain('#7a4526', 0.04), folds: [], pxPerUnit: 60 }), 1.45); const g = new THREE.Group(); g.position.set(...lw(FIRE.x + dx, R.mantelY + 0.1, R.mantelZ)); H.scene.add(g);
     return hang(sc, g, 0, 0, 0, { from: Math.PI / 2 - 0.06 }); });
 }
 /** The tree as he carries it: the same print on a cross, a little smaller (the boy holds it at his side). */
@@ -443,24 +511,18 @@ let carried = null;
 export function carriedTree() {
   if (carried) return carried;
   const g = carried = crossCard(F.pts, { materials: treeMat, thickness: 0.08, halves: 'back', second: { scale: 0.8 } }); g.scale.setScalar(0.62); g.rotation.z = -0.06;
-  const [pp, ppaint] = P2.drawnPiece((gg, ink) => { gg.fillStyle = ink('#b8402e'); D.poly(gg, [[-0.75, 1.05], [0.75, 1.05], [0.6, 0], [-0.6, 0]]); gg.fillStyle = ink(C.gold); D.rect(gg, -0.82, 0.82, 1.64, 0.26, 0.06); }, { w: 1.8, h: 1.2, name: 'pot' });
-  const pot = card(pp, ppaint, { folds: [] }); pot.position.set(0, -0.45, 0.4); pot.name = 'pot'; g.add(pot);
+  const pot = make(ART.pot(), { folds: [] }); pot.position.set(0, -0.45, 0.4); pot.name = 'pot'; g.add(pot);
   g.traverse((o) => { if (o.isMesh) o.name ||= 'carried tree'; });
   return g;
 }
 
 // the apron in front of the set: a footstool, a toy train and the basket of spare ornaments (play)
 function buildFront(S) {
-  const [bp, bpaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#a5774a'); D.poly(g, [[-0.9, 0.9], [0.9, 0.9], [0.7, 0], [-0.7, 0]]); g.fillStyle = ink('#8a5a34'); D.rect(g, -0.95, 0.8, 1.9, 0.18, 0.08);
-    g.fillStyle = ink('#c79254', 'print'); for (let i = 0; i < 4; i++) D.rect(g, -0.7 + i * 0.4, 0.15, 0.2, 0.6); }, { w: 2.2, h: 1.1, name: 'basket' });
-  R.basket = pop(bp, bpaint, SPOT.basket[0], SPOT.basket[1], { yaw: -0.2, order: 4 });
-  const [tp, tpaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.red); D.rect(g, -1.1, 0.25, 1.3, 0.8, 0.08); D.rect(g, -0.8, 1.0, 0.7, 0.55, 0.06); g.fillStyle = ink('#3f6fb0'); D.rect(g, 0.25, 0.25, 0.9, 0.6, 0.08); D.rect(g, 0.75, 0.8, 0.22, 0.42, 0.05); D.rect(g, 0.1, 0.35, 0.25, 0.14);
-    g.fillStyle = ink('#2b2233'); for (const x of [-0.8, -0.3, 0.45, 0.95]) D.ell(g, x, 0.2, 0.2, 0.2); g.fillStyle = ink(C.gold, 'print'); D.rect(g, -0.65, 1.15, 0.4, 0.25); }, { w: 2.6, h: 1.7, name: 'toy train' });
-  pop(tp, tpaint, -5.5, 1.6, { yaw: 0.35, order: 4 });
-  const [fp, fpaint] = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6a3a22'); D.rect(g, -0.9, 0, 0.2, 0.7); D.rect(g, 0.7, 0, 0.2, 0.7); g.fillStyle = ink('#3f5f7c'); D.rect(g, -1.1, 0.5, 2.2, 0.6, 0.25); g.fillStyle = ink(C.cream, 'print'); for (let i = 0; i < 4; i++) D.ell(g, -0.75 + i * 0.5, 0.8, 0.08, 0.08); }, { w: 2.4, h: 1.2, name: 'footstool' });
-  pop(fp, fpaint, SPOT.stool[0], SPOT.stool[1] - 0.25, { yaw: 0.45, order: 4 });
+  R.basket = pop(ART.basket(), SPOT.basket[0], SPOT.basket[1], { yaw: -0.2, order: 4 });
+  pop(ART.train(), -5.5, 1.6, { yaw: 0.35, order: 4 });
+  pop(ART.footstool(), SPOT.stool[0], SPOT.stool[1] - 0.25, { yaw: 0.45, order: 4 });
   // spare ornaments for the play, resting in the basket (play/house.js drags them onto hooks)
-  R.tray = R.baubles.concat(R.baubles.slice(0, 2)).map(([pts, mat], i) => { const m = makeCard(pts, { materials: mat, thickness: 0.06 }); m.name = 'spare bauble';
+  R.tray = R.baubles.concat(R.baubles.slice(0, 2)).map((copy, i) => { const m = copy('spare bauble');
     const g = new THREE.Group(); g.add(m); g.visible = false; H.scene.add(g); return { g, home: lw(SPOT.basket[0] - 0.75 + i * 0.25, 0.45 + (i % 2) * 0.12, SPOT.basket[1] - 0.25 - (i % 2) * 0.12), hook: -1 }; });   // in the basket, behind its front
 }
 
