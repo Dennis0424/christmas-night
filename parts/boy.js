@@ -1,7 +1,5 @@
-// The boy ("me"): a small 3D paper model, a frontal and a profile card per part. Two outfits (art/BRIEF.md sheets 01-02): indoors a
-// Christmas jumper and bare head, outdoors the yellow coat, teal hat and the red scarf that streams behind. Poses for
-// the story (typing, turning, carrying, sitting with a mug, looking up, waving) bend his hips, shoulders and neck
-// about their pivots; the walk stride works under every standing pose.
+// The boy ("me"): full-body cards for standing and walking in either outfit, and a jointed paper doll for scripted
+// gestures (typing, carrying, sitting with a mug, looking up, waving). Both use the same paper hinge.
 //   pose(name, { look, face })   name: stand | walk | type | turn | sit | mug | carry | tree | lookUp | reach | wave
 //                                look: head tilt (rad, negative = up); face: a world yaw to turn him to (null = his heading)
 //                                the seated ones (type, turn, sit, mug) are for the jumper: the coat's skirt would cross his legs
@@ -13,6 +11,7 @@ import { H, C, D, THREE } from './common.js';
 import { INTERIOR } from './map.js';
 
 export const HERO_AT = INTERIOR.start;   // the story opens with him at his desk
+const BOY_HEIGHT = 3.1, STEP_LENGTH = 1.2;
 // text in a print: the print's y runs up, so flip it back for the glyphs (size in shape units)
 export function printText(g, s, x, y, size, color, { font = 'Georgia, serif', weight = '', align = 'center', italic = false } = {}) {
   g.save(); g.translate(x, y); g.scale(0.01, -0.01); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
@@ -24,11 +23,15 @@ export function printText(g, s, x, y, size, color, { font = 'Georgia, serif', we
 // every pivot, layer and offset is there, in world units.
 /** A cut-out of art/cutouts (p: '<sheet>/<piece>'), decoded. */
 export const cutout = (p) => { const i = new Image(); i.src = new URL(`../art/cutouts/${p}.png`, import.meta.url).href; return i.decode().then(() => i); };
+const WALK_CYCLE = ['walk-contact', 'walk-pass', 'walk-opposite', 'walk-pass'];
+const BODY_FRAMES = ['stand-front', 'stand-side', 'stand-back', ...new Set(WALK_CYCLE)];
 const SHEETS = {
   outdoor: ['01-boy-outdoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg', 'scarf-end']],
   indoor: ['02-boy-indoor', ['head-front', 'head-side', 'head-back', 'torso-front', 'torso-side', 'torso-back', 'arm', 'leg-side', 'leg-front']],
+  outdoorPoses: ['01-boy-outdoor-poses', BODY_FRAMES],
+  indoorPoses: ['02-boy-indoor-poses', BODY_FRAMES],
 };
-const IMG = { outdoor: {}, indoor: {} };
+const IMG = Object.fromEntries(Object.keys(SHEETS).map((name) => [name, {}]));
 await Promise.all([...Object.entries(SHEETS).flatMap(([o, [dir, names]]) => names.map(async (n) => { IMG[o][n] = await cutout(`${dir}/${n}`); })),
   cutout('12-decorations/mug').then((i) => { IMG.mug = i; })]);
 
@@ -102,6 +105,27 @@ const NECK = 1.9, HIP = 0.95;
 // top, the shoulders [x, below the top, outward lean] and the hips' x (the leg's half-width and a gap)
 const RIG = { outdoor: { hem: 0.85, chin: 0.25, arm: [0.47, 0.12, 0.25], hip: 0.3 }, indoor: { hem: 1.0, chin: 0.18, arm: [0.45, 0.12, 0.12], hip: 0.27 } };
 const doll = {};   // the parts the poses move (filled by heroDoll)
+
+function fullBodyFigure(body, outfit, height) {
+  const group = new THREE.Group();
+  group.name = `${outfit} boy poses`;
+  body.add(group);
+  const poses = Object.fromEntries(BODY_FRAMES.map((name) => {
+    const img = IMG[`${outfit}Poses`][name];
+    const { rows, x0, x1, y0, y1 } = outline(img);
+    const scale = height / (y1 - y0 + 1);
+    // Align the centre of the face and the soles. The loose scarf can extend the bounds.
+    const [left, right] = rows[y0 + Math.round((y1 - y0) * 0.3)] || [x0, x1];
+    const m = print(img, { s: scale });
+    m.name = name;
+    m.position.set((img.width - left - right - 1) * scale / 2, -(img.height - y1 - 1) * scale, 0);
+    m.visible = false;
+    group.add(m);
+    return [name, m];
+  }));
+  return { group, poses };
+}
+
 const heroDoll = () => {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const cards = [], lists = { outdoor: [], indoor: [] };
@@ -148,11 +172,13 @@ const heroDoll = () => {
   const steam = [[-0.06, 0.44, 0.06], [0.04, 0.46, 0], [0.1, 0.43, -0.06]].map(([x, y, z], i) => { const piv = pivot(x, y, z, props.mug);
     const m = makeCard(curl, { materials: steamMat, thickness: 0.05 }); m.name = `steam ${i}`; m.scale.setScalar(0.45 + i * 0.08); piv.add(m); return piv; });
   for (const k in props) props[k].visible = false;
-  Object.assign(doll, { g, body, head, legs, arms, tail, props, steam, cards, lists });
+  const figures = { outdoor: fullBodyFigure(body, 'outdoor', BOY_HEIGHT), indoor: fullBodyFigure(body, 'indoor', 2.9) };
+  Object.assign(doll, { g, body, head, legs, arms, tail, props, steam, cards, lists, figures, walked: 0, gait: 0 });
   // the stride: legs linear in distance through the stance (the planted foot stays put), arms opposite, a small bob
-  const legLen = HIP * 1.25, stepLen = 1.2, R = stepLen / (2 * legLen);
+  const legLen = HIP * 1.25, R = STEP_LENGTH / (2 * legLen);
   const leg = (ph, gait) => { const u = (ph / Math.PI) % 2, A = gait * R; if (u >= 1) return A * (3 - 2 * u); const e = u * u * (3 - 2 * u); return A * (2 * e - 1); };
-  g.userData.stride = (walked, gait) => { const ph = (walked / stepLen) * Math.PI, l0 = leg(ph, gait), l1 = leg(ph + Math.PI, gait);
+  g.userData.stride = (walked, gait) => { const ph = (walked / STEP_LENGTH) * Math.PI, l0 = leg(ph, gait), l1 = leg(ph + Math.PI, gait);
+    doll.walked = walked; doll.gait = gait;
     arms[0].rotation.z = arms[1].rotation.z = 0; body.rotation.y = 0; head.rotation.x = 0;   // pose() (update) bends them again after
     legs[0].rotation.x = -l0; legs[1].rotation.x = -l1; arms[0].rotation.x = l0 * 0.7; arms[1].rotation.x = l1 * 0.7;
     body.position.y = Math.abs(Math.sin(ph)) * 0.05 * gait; tail.rotation.x = -0.6 + gait * (0.62 + 0.12 * Math.sin(ph * 2)); };
@@ -162,10 +188,33 @@ const heroDoll = () => {
 // frame, with a dead band so it doesn't flicker on a diagonal); any card still seen within ~9 degrees of edge-on (a limb
 // swung toward the camera, the scarf end, a prop) is hidden too
 const EDGE = [0.15, 0.2], eye = new THREE.Vector3(), at = new THREE.Vector3(), nrm = new THREE.Vector3();
+
+function showFullBodyPose({ group, poses }, camera) {
+  let name = camera.z >= 0 ? 'stand-front' : 'stand-back';
+  let yaw = camera.z >= 0 ? 0 : Math.PI;
+  if (doll.side) {
+    const frame = Math.round(doll.walked * 2 / STEP_LENGTH) % WALK_CYCLE.length;
+    name = doll.gait > 0.16 ? WALK_CYCLE[frame] : 'stand-side';
+    yaw = PROFILE;
+  }
+  // The profile's mirrored back supplies leftward movement. Turn partway toward the lens for a readable print in a turn.
+  const normal = doll.side && camera.x > 0 ? -PROFILE : yaw;
+  group.rotation.y = yaw + 0.45 * wrapA(Math.atan2(camera.x, camera.z) - normal);
+  for (const [key, m] of Object.entries(poses)) m.visible = key === name;
+}
+
 function showCards() {
   doll.g.updateWorldMatrix(true, true); H.camera.getWorldPosition(eye);
   const c = doll.body.worldToLocal(at.copy(eye)), side = Math.abs(c.x) / Math.max(1e-6, Math.abs(c.z));
   doll.side = side > (doll.side ? 0.85 : 1.18);
+  const useFullFigure = (want === POSES.stand || want === POSES.walk) && wantLook == null;
+  const figure = doll.figures[doll.outfit];
+  for (const candidate of Object.values(doll.figures)) candidate.group.visible = useFullFigure && candidate === figure;
+  if (useFullFigure) {
+    showFullBodyPose(figure, c);
+    for (const m of doll.cards) m.visible = false;
+    return;
+  }
   for (const m of doll.cards) {
     m.getWorldPosition(at); nrm.set(0, 0, 1).transformDirection(m.matrixWorld);
     const d = Math.abs(nrm.dot(at.sub(eye).normalize()));
@@ -177,7 +226,7 @@ function showCards() {
 // the hero
 let hero = null;
 export function placeBoy() {
-  hero = H.popup(null, null, { node: heroDoll(), height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.15, scale: 1.25 });
+  hero = H.popup(null, null, { node: heroDoll(), height: BOY_HEIGHT, x: HERO_AT[0], z: HERO_AT[1], sway: 0.15, scale: 1.25 });
   H.setHero(hero, { stride: doll.g.userData.stride, surface: () => 'path' });
   outfit('outdoor');
   return hero;
@@ -185,10 +234,11 @@ export function placeBoy() {
 
 export function outfit(name) {
   const r = RIG[name];
-  for (const o in doll.lists) for (const m of doll.lists[o]) m.visible = m.userData.on = o === name;
+  for (const o in doll.lists) for (const m of doll.lists[o]) m.userData.on = o === name;
   doll.arms.forEach((a, i) => a.position.set((i ? 1 : -1) * r.arm[0], r.top - r.arm[1], L));
   doll.legs.forEach((l, i) => { l.position.x = (i ? 1 : -1) * r.hip; });
   doll.outfit = name;
+  showCards();
 }
 export function carry(node) {
   for (const c of [...doll.props.side.children]) doll.props.side.remove(c);
@@ -219,7 +269,7 @@ export function pose(name, { look = null, face = null } = {}) {
   for (const k in doll.props) doll.props[k].visible = want.prop === k;
 }
 /** Jump straight to the pose (a cut, a restart). */
-export function snap() { ease(1, 0); }
+export function snap() { ease(1, 0); showCards(); }
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function ease(k, t) {
   const legsOn = want.legs != null, armsOn = !!want.arms;
