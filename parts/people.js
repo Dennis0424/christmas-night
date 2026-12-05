@@ -30,7 +30,7 @@ export const SPOTS = {
   snowmen: [[-48.5, -32.5], [-46, -42.5]],     // the playground's west edge (session E's playground is to the east)
   fight: [-12.5, -44.5],                       // the snowball fight, between the playground path and the road
   sled: { top: [-54, 0, -95], bottom: [-38, 0, -80] },   // down the hill toward the square (village.slope replaces it)
-  market: [[27, -57.4], [42, -62.6]],          // two families on the market lane
+  market: [[30.3, -58.6], [37.1, -58.4]],      // two families in the market lane, at the ornaments and candles huts (village.stalls)
 };
 export const setSlope = (pts) => { if (!Array.isArray(pts) || pts.length < 2) return;
   slope = pts.map((p) => (p.length === 2 ? [p[0], 0, p[1]] : p)); SPOTS.sled.top = slope[0]; SPOTS.sled.bottom = slope[slope.length - 1]; };   // the story's sled shot follows
