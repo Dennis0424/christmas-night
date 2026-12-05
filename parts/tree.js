@@ -18,7 +18,7 @@ const glowMask = (img) => {                // white where the print is a warm ye
 
 export function buildTree() {
   const height = 28, node = imageCard(IMG, { height, paper: H.paper, cross: true, back: 'mirror', glow: glowMask(IMG), glowColor: '#ffd27a' });
-  const h = H.popup(null, null, { node, height, x: TREE[0], z: TREE[1], sway: 0.08, solid: 2.6 * TREE_SCALE / 1.22 });
+  const h = H.popup(null, null, { node, height, x: TREE[0], z: TREE[1], yaw: Math.PI / 4, sway: 0.08, solid: 2.6 * TREE_SCALE / 1.22 });
   H.glowing(h.group); H.lamp(TREE[0] - 0.5, 10, TREE[1] + 6, 0.8, 24);
   return h;
 }

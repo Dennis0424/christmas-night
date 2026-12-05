@@ -1,5 +1,5 @@
 // The printed ground: snow washes, torn drifts, the trodden paths with boot prints (parts/map.js), the trampled square
-// and play areas, the house's floor, sparkles.
+// and play areas, the rink's ice, the house's floor, sparkles.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { H, C, TAU } from './common.js';
 import { HOUSE, toWorld, DOOR_X } from './house.js';
@@ -22,6 +22,11 @@ export function printGround() {
     torn(blob(S.x, S.z, S.r * 2.1, S.r * 1.9, 0, 3), C.path, 'rgba(244,247,253,0.75)');
     torn(blob(M.x, M.z, M.x1 - M.x0, 7, 0, 5), C.path, 'rgba(244,247,253,0.75)');
     torn(blob(Pg.x, Pg.z, Pg.x1 - Pg.x0 - 4, Pg.z1 - Pg.z0 - 4, 0.2, 7), P2.mix(C.path, C.snowHi, 0.4), 'rgba(244,247,253,0.75)');
+    const Rk = ZONES.rink;                                              // the rink: pale ice with skate scratches
+    torn(blob(Rk.x, Rk.z, 21, 16.4, 0, 9), '#c4d3ec', 'rgba(255,255,255,0.85)');
+    torn(blob(Rk.x, Rk.z, 17, 12.6, 0, 13), '#d6e2f3', 'rgba(255,255,255,0.6)');
+    g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 0.07 * ppu;
+    for (let k = 0; k < 14; k++) { const a0 = r() * TAU; g.beginPath(); g.ellipse(X(Rk.x), Z(Rk.z), (3 + r() * 6) * ppu, (2.2 + r() * 4.4) * ppu, (r() - 0.5) * 0.3, a0, a0 + 0.8 + r() * 1.6); g.stroke(); }
     for (const p of LINES) { torn(bandOf(p.pts, 1.45), C.path, 'rgba(244,247,253,0.75)'); line(p.pts, 1.2, P2.rgba('#a9b6d4', 0.45)); }
     for (const p of LINES) for (let i = 2, s = 1; i < p.pts.length - 2; i += 2, s = -s) {   // boot prints, left and right
       const [x, z] = p.pts[i], [x1, z1] = p.pts[i + 1], a = Math.atan2(z1 - z, x1 - x), o = 0.32 * s;

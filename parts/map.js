@@ -22,6 +22,8 @@ export const ZONES = {
 export const LOTS = [
   [-28, -53, 0.35], [-27, -66, -0.15], [-42, -58, 0.4], [-18, -28, 0.25], [18, -42, -0.3],
   [38, -40, -0.5], [42, -78, -0.35], [14, -94, -0.15], [-17, -86, 0.1], [22, -13, -0.2],
+  // added with the village dressing: a street of houses along the road, and the gaps between the zones
+  [14, -30, 0], [-7, -33, 0.1], [26.5, -32.5, 0.5], [26, -76.5, -0.5], [-31, -12, 0], [52.5, -71, 0], [-55, -55, 0],
 ];
 
 // the trodden paths (polylines): the main road from the house door to the square, and the branches to every zone

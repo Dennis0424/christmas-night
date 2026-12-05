@@ -194,6 +194,65 @@ Row 2: a wooden sled | a short wooden fence with snow on top | a signpost with t
 cart with a copper pot.
 ```
 
+### Tier 4: filling the village
+
+The map feels empty between the zones, and the rink, wishing tree and viewpoint are bare snow. Make these in order:
+15, 16 and 17 fill the roads and the woods, and 18 and 19 fill the round-2 zones. Attach sheet 14 as well, as the
+village style anchor, and sheets 05 and 06 for the people on sheet 18.
+
+**15-yard-items.png**: clutter for the yards and roadsides.
+```
+SUBJECT: snowy village yard pieces, FRONT view unless stated, flat-bottomed, snow on every top surface.
+Grid 4 columns x 2 rows:
+Row 1: a red mailbox on a wooden post | a stacked woodpile of round logs | a wooden barrel | a stack of two wooden
+crates with pine sprigs on top.
+Row 2: a wooden bird-feeder house on a post | a wooden wheelbarrow full of snow, SIDE facing right | a round stone
+well with a little wooden roof | a wooden sign on a post with a carved snowflake, no text.
+```
+
+**16-nature.png**: these replace the plain bushes, rocks and birches in the woods.
+```
+SUBJECT: snowy winter plants and stones, FRONT view, flat-bottomed, chunky shapes, snow caps on top.
+Grid 4 columns x 2 rows:
+Row 1: a round snow-capped bush | a holly bush with dark-green leaves and red berries | a snow-covered grey rock | a
+tree stump with a snow cap.
+Row 2: a bare white birch tree with a thick trunk and snow along its branches | a small snowy fir | a wide low snowy
+hedge | a pile of snowballs.
+```
+
+**17-wildlife.png**: animals that wander and run from the boy.
+```
+SUBJECT: woodland animals on a snowy night, warm and friendly, toy proportions, SIDE view facing right unless stated.
+All animals of a kind the same size and body shape, only the pose changes.
+Grid 4 columns x 2 rows:
+Row 1: a red fox standing | the same fox trotting | a brown deer with small antlers, standing | the same deer grazing,
+head down.
+Row 2: a white snow hare sitting | the same hare mid-hop | a round brown owl perched, FRONT | a red-breasted robin.
+```
+
+**18-rink.png**: the Ice Skating Rink zone.
+```
+SUBJECT: an ice-skating rink on a snowy Christmas night: skaters as full figures with toy proportions (big head, short
+body), and rink-side pieces, flat-bottomed.
+Grid 4 columns x 2 rows:
+Row 1: a girl in a red coat skating, SIDE facing right, arms out | a man in a green coat skating, SIDE facing right,
+scarf flying | a couple skating hand in hand, SIDE facing right, one piece | a small child wobbling on skates, FRONT,
+arms out.
+Row 2: a long low wooden rink barrier with snow on top, FRONT | a wooden bench with a pair of ice skates on it | a
+wooden skate-hire hut with a counter and a red-and-cream awning, FRONT | a tall pole with a round lantern.
+```
+
+**19-wishing-tree-viewpoint.png**: the Wishing Tree and the Mountain Viewpoint zones.
+```
+SUBJECT: two village places on a snowy Christmas night, FRONT view, flat-bottomed, snow on top surfaces.
+Grid 4 columns x 2 rows:
+Row 1: a big old oak tree with a thick trunk, bare branches with snow, hung with red ribbons and many blank cream
+paper tags | a single blank cream paper tag on a red string | a red ribbon bow | a small wooden table with a basket of
+blank tags.
+Row 2: a brass telescope on a post | a long wooden lookout railing with snow on top | a long low stone wall with snow
+on top | a small wooden lookout shelter with a peaked snowy roof and a bench inside.
+```
+
 ## Reject if
 
 - the pieces are rounded, sculpted, felt, clay or foam instead of thin flat printed card;

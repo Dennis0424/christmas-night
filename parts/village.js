@@ -1,4 +1,4 @@
-// The village (session C): ten box-fold houses on the LOTS (four prints, each shared by its lots), the square's
+// The village (session C): box-fold houses on the LOTS (four prints, each shared by its lots), the square's
 // lanterns, benches and carol spot round the giant tree (scene.js builds the tree), the Christmas market's wooden huts
 // and the cutout stall and cart, the sled hill (nested snow sails) with a walkable sled run, street lamps and fences along the PATHS,
 // and chimney smoke. The street pieces (lamps, lanterns, benches, sleds, fences, signposts, the gingerbread stall and the
@@ -119,7 +119,7 @@ function buildHouses(smoke) {
   chimMats = H.printed(CHIM, (P) => { P.gradient(C.brick, P2.shade(C.brick, -0.2), 0.5); P.marks('brick', { color: '#4a2214', alpha: 0.5, size: 0.14 }); P.layer((g) => D.rect(g, -0.9, 2.08, 1.8, 0.7, 0.22), C.snowHi, SN); });
   const ORDER = [0, 2, 1, 3, 1, 0, 3, 2, 0, 1];
   LOTS.forEach(([x, z, yaw], i) => {
-    const k = ORDER[i], st = STYLES[k], g = houseNode(st, k);
+    const k = ORDER[i % ORDER.length], st = STYLES[k], g = houseNode(st, k);
     const chim = makeCard(CHIM, { materials: chimMats, paper: H.paper }); chim.position.set(st.chimX, -st.roofH * 0.2, 0); g.userData.ridge.add(chim);
     const eave = []; for (let ex = -st.w / 2 - 0.1, j = 0; ex <= st.w / 2 + 0.1; ex += 0.74, j++) eave.push([ex, -0.15 + (j % 2) * 0.1, LIGHTS[(j + i) % LIGHTS.length]]);
     addBulbs(g.userData.parts.roofFront.children[0], eave, { size: 0.15 });

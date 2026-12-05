@@ -12,7 +12,7 @@
 // LENS     26 deg, 44 deg down in exploration; the story's own shots (story/)          FORMAT 16:9, live in the browser
 // GROUND   snow with torn drift patches, trodden paths between the zones (parts/map.js), the trampled square
 // MOTION   everything rises on hinges; the story's camera; the boy walks, runs, jumps; Santa and fireworks overhead
-// LIFE     snowfall + big paper snowflakes, chimney smoke, hares, residents, twinkling lights, a flickering fire
+// LIFE     snowfall + big paper snowflakes, chimney smoke, residents, skaters, hares, foxes, deer, owls, robins (dressing.js), lights, the fire
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { H, C, rnd, reseed, between } from './parts/common.js';
@@ -32,6 +32,7 @@ import * as interior from './parts/interior.js';
 import * as people from './parts/people.js';
 import * as fireworks from './parts/fireworks.js';
 import * as aurora from './parts/aurora.js';
+import * as dressing from './parts/dressing.js';
 import * as controls from './play/controls.js';
 import * as housePlay from './play/house.js';
 import * as playground from './play/playground.js';
@@ -49,8 +50,7 @@ printFirs();
 
 // ---- the yard round the house -----------------------------------------------------------------------------------------
 const keepOut = [], mark = (x, z, r) => keepOut.push([x, z, r]);
-const LIFE = { hares: [] };
-const place = (kind, x, z, o = {}) => { const [pts, paint] = K[kind](); mark(x, z, o.keep ?? 1.4); return H.popup(pts, paint, { x, z, ...o }); };
+const place = (kind, x, z, o = {}) => { mark(x, z, o.keep ?? 1.4); if (dressing.KIT[kind]) return dressing.put(kind, x, z, o); const [pts, paint] = K[kind](); return H.popup(pts, paint, { x, z, ...o }); };
 
 const house = buildHouse(); { const [cx, cz] = toWorld(0, -HOUSE.d / 2); mark(cx, cz, 7.5); }
 const tree = buildTree(); mark(TREE[0], TREE[1], 6.2 * TREE_SCALE / 1.22);
@@ -66,19 +66,20 @@ for (const [x, z, yaw] of [[-18.5, -1.2, 0.25], [-13.4, 0.3, 0.1], [14.5, -0.6, 
 for (const [x, z] of [[-17.2, -5.2], [-4.6, -10.4], [16.4, -6.4], [8.4, -12.4]]) place('bush', x, z, { keep: 2.6, sway: 0.3, solid: 0.4 });
 for (const [x, z] of [[15.6, -11.2], [-7.4, 2.9]]) place('rock', x, z, { keep: 2.4, solid: 0.45 });
 for (const [x, z] of [[-3, -13.4], [17.5, 2.6]]) { drift(x, z); mark(x, z, 4); }
-for (const [x, z] of [[13.2, 1.6], [-16.4, -9.6]]) LIFE.hares.push(place('hare', x, z, { yaw: 0, scale: 1.05 }));
 const hero = boy.placeBoy();
 
 // ---- every other part and play module (each seeds its own random) -----------------------------------------------------
-const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score, boy];
+const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score, boy, dressing];
 for (const m of [sky, village, interior, people, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score]) m.build(S);
 H.spots.flight = santa.build(S).position;
+dressing.build(S, hero.group.position);                                      // yards, roadsides, meadows, rink, wishing tree, viewpoint, animals
+for (const [x, z, r] of dressing.placed) mark(x, z, r);
 
 // ---- the fill: woods round the village, a few groups inside it, never on a zone, a lot or a path ------------------------
 reseed(202);
 const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ Math.imul(Math.round(gz * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
 const lush = (x, z) => 0.5 + 0.26 * Math.sin(x * 0.13 + 1.3) * Math.sin(z * 0.15 + 0.4) + 0.16 * Math.sin(x * 0.22 + z * 0.16 + 2.2);
-const SMALL = ['bush', 'rock', 'tuft', 'tuft', 'birch', 'bush', 'tuft'];
+const SMALL = ['bush', 'rock', 'tuft', 'holly', 'birch', 'stump', 'tuft', 'fir-small', 'hedge'];
 const V = VILLAGE, outside = (x, z) => Math.max(V.x0 - x, x - V.x1, V.z0 - z, z - V.z1, 0);   // how far past the village edge
 const free = (x, z, m) => !inZone(x, z, 1.5 + m) && pathDist(x, z) > 2.4 + m && lotDist(x, z) > 7.5 + m && keepOut.every(([hx, hz, r]) => Math.hypot(x - hx, z - hz) > r + m);
 for (let gz = V.z0 - 30; gz <= V.z1 + 22; gz += 4.2) for (let gx = V.x0 - 30; gx <= V.x1 + 30; gx += 4.2) {
@@ -88,9 +89,10 @@ for (let gz = V.z0 - 30; gz <= V.z1 + 22; gz += 4.2) for (let gx = V.x0 - 30; gx
   if (!front && l > (out ? 0.3 : 0.66)) { pine(x, z); continue; }                 // the woods: thick outside, a few inside
   if (rnd() > (out ? 0.35 : 0.2)) continue;
   const k = SMALL[Math.floor(rnd() * SMALL.length)];
-  if (k === 'birch') { if (!front) H.popup(...K.birch(), { x, z, cross: true, sway: 0.4, solid: 0.4 }); }
+  if (k === 'birch' || k === 'fir-small') { if (!front) dressing.put(k, x, z, { scale: between(0.85, 1.15), sway: 0.3, solid: 0.4 }); }
   else if (l < 0.2 && !front) drift(x, z, { w: between(4.5, 6.5), h: between(2, 3) });
-  else H.popup(...K[k](), { x, z, scale: between(0.8, 1.1), sway: k === 'bush' ? 0.3 : 0 });
+  else if (k === 'tuft') H.popup(...K.tuft(), { x, z, scale: between(0.8, 1.1) });
+  else dressing.put(k, x, z, { scale: between(0.8, 1.1), sway: k === 'bush' || k === 'holly' ? 0.3 : 0 });
 }
 reseed(303);                                                                 // big blurred firs across the bottom edge: the miniature scale
 for (const [sx, dz, s] of [[-1.05, 5.5, 1.9], [-0.55, 8, 1.5], [1.06, 6.5, 2.0], [0.5, 8.6, 1.4]]) { const p = H.groundAt(sx, -1); if (p) pine(p.x, p.z + dz, s); }
@@ -101,7 +103,6 @@ life.fallers({ count: 460, cut: 'flake', colors: ['#ffffff', '#f3f6fc', '#dfe7f6
 life.fallers({ count: 46, cut: 'flake', colors: ['#ffffff', '#eaf0fb'], size: [0.2, 0.32], fall: [0.45, 0.8], sway: 0.5, tumble: 0.9, land: 4 });   // big paper snowflakes
 life.puffs({ at: [house.userData.chimneyTop], perEmitter: 4, life: 4.5, rise: 0.45, size: [0.2, 0.5], colors: ['#eef1f8', '#dfe5f2'], night: 1 });
 life.critter(snowman.group, { behaviour: 'graze', roam: 1.1, speed: 0.5, hero: hero.group.position, walk: H.walk, hop: 0.05, rock: 0.09, solid: 0.3 });
-for (const h of LIFE.hares) life.critter(h.group, { behaviour: 'shy', hero: hero.group.position, walk: H.walk, roam: 1.4 });
 const snowAt = () => S.snowAt || H.target;                                    // indoors the interior moves the snow outside
 life.reset(snowAt());
 H.onRestart(() => life.reset(snowAt()));
