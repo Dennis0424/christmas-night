@@ -1,6 +1,6 @@
 // The boy ("me"): full-body cards for standing and walking in either outfit, and a jointed paper doll for scripted
 // gestures (typing, carrying, sitting with a mug, looking up, waving). Both use the same paper hinge.
-//   pose(name, { look, face })   name: stand | walk | type | turn | sit | mug | carry | tree | lookUp | reach | wave
+//   pose(name, { look, face })   name: stand | walk | type | turn | sit | mug | cocoa | carry | tree | lookUp | reach | wave
 //                                look: head tilt (rad, negative = up); face: a world yaw to turn him to (null = his heading)
 //                                the seated ones (type, turn, sit, mug) are for the jumper: the coat's skirt would cross his legs
 //   outfit('indoor' | 'outdoor')
@@ -262,6 +262,7 @@ const POSES = {
   turn: { ...SIT, legs: -1.3, arms: [[-0.55, 0.12], [-0.55, -0.12]], head: -0.08 },
   sit: { ...SIT, arms: [[-0.3, 0.06], [-0.3, -0.06]] },
   mug: { ...SIT, arms: [[-1.05, 0.34], [-1.05, -0.34]], prop: 'mug' },
+  cocoa: { arms: [[-1.05, 0.34], [-1.05, -0.34]], prop: 'mug' },     // the mug held while he stands and walks (play/market.js)
   carry: { arms: [[-1.25, 0.26], [-1.25, -0.26]], prop: 'box' },
   tree: { arms: [[-0.3, -0.72], [0, 0]], prop: 'side' },
   lookUp: { head: -0.32 },
@@ -275,6 +276,8 @@ export function pose(name, { look = null, face = null } = {}) {
   want = POSES[name] || POSES.stand; wantLook = look; wantFace = face;
   for (const k in doll.props) doll.props[k].visible = want.prop === k;
 }
+/** Is he in this pose now? */
+export const posing = (name) => want === POSES[name];
 /** Jump straight to the pose (a cut, a restart). */
 export function snap() { ease(1, 0); showCards(); }
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));

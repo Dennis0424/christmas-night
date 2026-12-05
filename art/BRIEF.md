@@ -253,6 +253,107 @@ Row 2: a brass telescope on a post | a long wooden lookout railing with snow on 
 on top | a small wooden lookout shelter with a peaked snowy roof and a bench inside.
 ```
 
+### Tier 5: the boy in round 2
+
+Round 2 lets him carry a mug of hot chocolate and skate. Both show the jointed doll today, which looks stiff next to
+the full-body frames. These three sheets give him full-body frames for both. Attach `01-boy-outdoor-poses.png` and
+`01-boy-outdoor-front-back-walk.png` first, as the identity and layout anchors, and `art/cutouts/12-decorations/mug.png`
+for the mug. Same boy, same outfit, same size on the sheet and the same feet line as those sheets.
+
+**01-boy-outdoor-cocoa-poses.png**: the layout of `01-boy-outdoor-poses.png`, now holding the mug.
+```
+SUBJECT: the SAME boy as the attached pose sheet, same outdoor outfit, now holding the attached red mug of hot
+chocolate in both mittens at chest height, a small curl of cream paper steam above it. Same size, pose and layout as
+the attached pose sheet; only the arms change.
+Grid 3 columns x 2 rows:
+Row 1: standing FRONT, mug held in front of his chest | standing SIDE facing right, mug in front of him | standing
+BACK, elbows bent forward, the mug hidden, the steam curl showing above his shoulder.
+Row 2: walking SIDE facing right, three steps of one stride like the attached sheet (contact | passing | opposite
+contact), the mug held steady in front in every frame, only the legs move.
+```
+Cut names: `stand-front, stand-side, stand-back, walk-contact, walk-pass, walk-opposite`.
+
+**01-boy-outdoor-cocoa-front-back-walk.png**: the layout of `01-boy-outdoor-front-back-walk.png`, with the mug.
+```
+SUBJECT: the SAME boy, same outdoor outfit, holding the attached mug in both mittens at his chest, walking.
+Same size and layout as the attached front-and-back walk sheet; the mug and arms stay still, only the legs move.
+Grid 4 columns x 2 rows:
+Row 1: walking toward the viewer, FRONT, four steps of one stride: contact | passing | opposite contact | passing back.
+Row 2: walking away, BACK, the same four steps, the mug hidden, the steam curl above his shoulder.
+```
+Cut names: `walk-front-contact, walk-front-pass, walk-front-opposite, walk-front-return, walk-back-contact,
+walk-back-pass, walk-back-opposite, walk-back-return`.
+
+**01-boy-outdoor-skate.png**: on the rink.
+```
+SUBJECT: the SAME boy, same outdoor outfit, but with ice skates (brown boots with silver blades) instead of his
+boots, skating happily. Same figure size as the attached pose sheet, flat bottom edge along the blades.
+Grid 2 columns x 2 rows:
+Row 1: skating toward the viewer, FRONT, arms a little out for balance | skating SIDE facing right, pushing off:
+weight on the front blade, back leg stretched behind, arms out.
+Row 2: gliding SIDE facing right, both blades on the ice, knees a little bent, arms out | skating away, BACK, arms a
+little out.
+```
+Cut names: `skate-front, skate-push, skate-glide, skate-back`.
+
+**Wiring, once cut** (`art/cutouts/<sheet name>/`): in `parts/boy.js`, the `cocoa` pose shows the cocoa frames the
+way `stand` and `walk` show the plain ones (stand frames when still, walk frames when walking, by view), instead of
+the doll. For skating, `boy.js` exports `skate(on, gliding)`; `play/rink.js` calls it every step while he is on the
+ice (`gliding` when the keys are up and he slides), and the turn picks `skate-front`, `skate-back` or the side frame.
+
+### Tier 6: the boy inside the house (Chapter I and the house activity)
+
+Every Chapter I gesture still uses the jointed doll, and its flat paddle arms look stiff in the close shots: typing at
+the desk (0-18 s), carrying the box (24-28 s) and the tree (28-31 s), hanging ornaments (32-40 s), looking up at the
+star (46 s), and sitting on the sofa with cocoa (55-73 s), which the house activity reuses by the fire. All in the
+INDOOR outfit. Attach `02-boy-indoor-poses.png` and `02-boy-indoor-front-back-walk.png` first, as the identity and
+layout anchors, plus `art/cutouts/12-decorations/mug.png` and `art/cutouts/11-trees/fir-bare.png`. Same boy, same
+size on the sheet, same feet line. Seated frames show him seated with his legs bent as if on a chair, with NO chair,
+sofa or desk drawn: the room set supplies those.
+
+**02-boy-indoor-desk.png**: at the computer.
+```
+SUBJECT: the SAME boy as the attached indoor pose sheet, same jumper and scarf, seated as if on a chair (no chair or
+desk drawn), legs bent at the knee, feet flat on the floor line.
+Grid 2 columns x 2 rows:
+Row 1: seated, seen from BEHIND, both forearms forward and raised to desk height, typing | seated SIDE facing right,
+hands forward at desk height, typing, looking ahead.
+Row 2: seated SIDE facing right, but turned in his seat toward the viewer, smiling, one hand on his knee | seated
+FRONT, facing the viewer, hands on his knees, smiling.
+```
+Cut names: `type-back, type-side, turn-side, sit-front`.
+
+**02-boy-indoor-carry.png**: carrying things to the tree.
+```
+SUBJECT: the SAME boy, same indoor outfit, walking SIDE facing right, carrying something in both arms, the arms
+wrapped round it. Same stride frames as the attached pose sheet (standing | contact | passing | opposite contact).
+Grid 4 columns x 2 rows:
+Row 1: carrying a red cardboard box of decorations in front of his chest, baubles and tinsel peeking out of the top:
+standing | contact | passing | opposite contact.
+Row 2: carrying the attached bare fir tree in a red pot, hugged against his chest, the treetop above his head:
+standing | contact | passing | opposite contact.
+```
+Cut names: `box-stand, box-contact, box-pass, box-opposite, tree-stand, tree-contact, tree-pass, tree-opposite`.
+
+**02-boy-indoor-gestures.png**: trimming the tree and the cocoa on the sofa.
+```
+SUBJECT: the SAME boy, same indoor outfit, six gestures. Seated ones have no sofa drawn, legs bent as if seated.
+Grid 3 columns x 2 rows:
+Row 1: seated FRONT, holding the attached mug of hot chocolate in both hands at his chest, a curl of cream steam,
+smiling | the same, head tilted back, looking up and to the right, delighted | seated SIDE facing right, holding the
+mug in both hands.
+Row 2: standing BACK, right arm raised high as if hanging an ornament on a branch | standing SIDE facing right, right
+arm raised high and forward, hanging an ornament | standing FRONT, head tilted back looking up, hands together,
+amazed.
+```
+Cut names: `mug-front, mug-lookup, mug-side, reach-back, reach-side, look-up`.
+
+**Wiring, once cut:** in `parts/boy.js`, each doll pose shows its frames, picked by the view the way stand and walk
+are: `type` → type-back or type-side; `turn` → turn-side; `carry` → the box frames and `tree` → the tree frames (stand
+when still, the stride when walking; hide the drawn box and the carried tree); `mug` → mug-front or mug-side, and
+mug-lookup when it has a `look`; `reach` → reach-back or reach-side; `lookUp` → look-up. Keep the doll only for a view
+a sheet does not have.
+
 ## Reject if
 
 - the pieces are rounded, sculpted, felt, clay or foam instead of thin flat printed card;

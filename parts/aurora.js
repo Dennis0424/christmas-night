@@ -49,8 +49,12 @@ const rise = (t, t0, t1) => {
   if (t < t1) { const u = t - t0; return 1 - Math.exp(-3.2 * u) * Math.cos(4.2 * u); }
   const u = Math.min(1, (t - t1) / 1.8); return 1 - u * u * (3 - 2 * u);
 };
+let called = null;   // a show the viewpoint's telescope asked for (play/lookout.js)
+/** Raise the lights now for a while (exploration only; the story keeps its own times). */
+export function summon(t, dur = 30) { if (!called || t > called[1]) called = [t, t + dur]; }
 const showAt = (t) => {
   if (mode() === 'story') return STORY_UP;
+  if (called && t < called[1] + 2) return called;
   const k = Math.floor(t / PERIOD), q = P2.rng(3300 + k * 13), t0 = k * PERIOD + 30 + q() * 60;
   return [t0, t0 + SHOW];
 };
