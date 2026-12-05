@@ -10,7 +10,7 @@
 // back), SPOTS (where each vignette is, for the story's shots), setSlope(points) (the sled hill's run; parts/village.js's
 // `slope` is picked up on its own when it exists).
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { makeCard } from 'papercraft/lib/paperkit-3d.js';
+import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { H, C, D, THREE } from './common.js';
 import { ZONES, LOTS, PATHS } from './map.js';
@@ -191,7 +191,7 @@ const CHARACTERS = {
 /** A resident of character `id`, placed at { x, z, heading }; `pose` is a hint to looks that print one ('hold', 'throw'). */
 function person(id, { x = 0, z = 0, heading = 0, pose } = {}) {
   const c = CHARACTERS[id], k = c.kid ? DIM.kid : DIM.adult, scale = k.scale, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const rig = c.look(body, { pose });
+  const rig = c.look(body, { pose, scale });
   const hinge = H.popup(null, null, { node: g, height: rig.h * scale, x, z, scale });
   const p = { id, kid: c.kid, rig, g, body, hinge, scale, x, z, y: 0, heading, walked: 0, gait: 0, flinch: -9, r: c.r ?? (c.kid ? 0.45 : 0.55) * scale, top: rig.top * scale, hand: rig.hand };
   p.stride = () => { body.position.y = rig.stride ? rig.stride(p.walked, p.gait) : 0.05 * p.gait * Math.abs(Math.sin(p.walked * 3.2)); };
@@ -249,8 +249,75 @@ function dogLook(body) {
 CHARACTERS.dog = { look: dogLook };
 function dog(x, z) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const rig = CHARACTERS.dog.look(body), scale = 1.3, hinge = H.popup(null, null, { node: g, height: rig.h * scale, x, z, scale });
+  const scale = 1.3, rig = CHARACTERS.dog.look(body, { scale }), hinge = H.popup(null, null, { node: g, height: rig.h * scale, x, z, scale });
   return { rig, g, body, hinge, scale, x, z, heading: 0, walked: 0, gait: 0, tx: x, tz: z, mode: 'idle', timer: 0, home: [x, z] };
+}
+
+// ---- the illustrated looks: art/sheets 05-07, cut into art/cutouts/<sheet>/ by extract_cutouts.py ---------------------
+// Loaded before build() (which is synchronous). If they do not load, the T-models above stay and a warning says so.
+const CUTS = {
+  '05': ['man-green-front', 'woman-red-front', 'old-man-front', 'old-woman-front', 'man-green-side', 'woman-red-side', 'old-man-side', 'old-woman-side'],
+  '06': ['girl-front', 'girl-side', 'boy-front', 'boy-side', 'sled-kid', 'thrower', 'dog-run', 'dog-sit'],
+  '07': ['caroler-tophat', 'caroler-hood', 'caroler-girl', 'caroler-bell', 'caroler-couple', 'caroler-candle'],
+};
+const ART = await Promise.all(Object.entries(CUTS).flatMap(([sheet, names]) => names.map((n) => {
+  const img = new Image(); img.src = new URL(`../art/cutouts/${sheet}/${n}.png`, import.meta.url).href; return img.decode().then(() => [n, img]); })))
+  .then(Object.fromEntries).catch((e) => { console.warn('people: the villager art did not load; using the T-models', e); return null; });
+// one imageCard per picture and size, cloned for every other resident wearing it (geometry, prints and shadow shapes shared)
+const artCards = new Map();
+const artCard = (name, height) => {
+  const key = `${name}@${height.toFixed(3)}`, src = artCards.get(key);
+  if (!src) { const c = imageCard(ART[name], { height, paper: H.paper, rim: 0, back: 'mirror' }); artCards.set(key, c); return c; }
+  const c = src.clone(), a = [], b = []; src.traverse((o) => a.push(o)); c.traverse((o) => b.push(o));
+  a.forEach((o, i) => { b[i].customDepthMaterial = o.customDepthMaterial; b[i].customDistanceMaterial = o.customDistanceMaterial; }); return c;
+};
+const _cam = new THREE.Vector3();
+const camIn = (g) => { g.updateWorldMatrix(true, false); return g.worldToLocal(H.camera.getWorldPosition(_cam)); };   // the lens in the figure's frame
+// turn a card from its yaw `base` toward the lens, front or back (whichever is nearer), by at most `max`: never edge-on
+const faceLens = (card, base, c, max = 0.9) => { let d = wrapA(Math.atan2(c.x, c.z) - base); if (d > Math.PI / 2) d -= Math.PI; else if (d < -Math.PI / 2) d += Math.PI;
+  card.rotation.y = base + Math.max(-max, Math.min(max, d)); };
+/** An illustrated resident, `h` tall in the world: its front card, and for walkers a side card (drawn facing right, its
+ *  mirrored back makes it face either way) shown instead whenever the lens sees the figure's side, as parts/boy-art.js
+ *  does. A figure with no side card turns its front card toward the lens (never edge-on). `sit` swaps in a sitting card
+ *  on the sled (it prints its own sled). The side card stands a little lower, so it never pokes up past the front. */
+const imgLook = ({ front, side, sit, h }) => (body, { scale = 1 } = {}) => {
+  const H0 = h / scale, fig = new THREE.Group(); body.add(fig);
+  const f = artCard(front, H0); fig.add(f);
+  const sd = side && artCard(side, H0 * 0.96); if (sd) { sd.rotation.y = PROFILE; sd.visible = false; fig.add(sd); }
+  const st = sit && artCard(sit, 2.7 / scale); if (st) { st.rotation.y = PROFILE; st.visible = false; body.add(st); }
+  let showSide = false;
+  return { h: H0 * 1.04, top: H0 * 0.9, hand: [0, H0 * 0.45, 0.18], mouth: H0 * 0.8, ownSled: !!st,
+    stride: (walked, gait) => { const ph = walked * Math.PI; fig.rotation.x = 0.05 * Math.sin(ph) * gait; return 0.07 * Math.abs(Math.sin(ph)) * gait; },   // a toddle
+    sit: st && ((on) => { fig.visible = !on; st.visible = on; return on ? 0 : null; }),
+    update: (p) => { const c = camIn(p.g), m = 0.08 * Math.hypot(c.x, c.z);
+      if (sd) { showSide = Math.abs(c.x) - Math.abs(c.z) > (showSide ? -m : m); f.visible = !showSide; sd.visible = showSide; }
+      else faceLens(f, 0, c); } };
+};
+/** The illustrated dog: its running card (side) while it runs, sitting (front, turned toward the lens) while it waits. */
+const dogImg = (body, { scale = 1 } = {}) => {
+  const run = artCard('dog-run', 1.45 / scale), sit = artCard('dog-sit', 1.75 / scale); run.rotation.y = PROFILE; run.visible = false; body.add(run, sit);
+  return { h: 1.85 / scale, sit: (on) => { sit.visible = on; run.visible = !on; },
+    update: (d) => { const c = camIn(d.g); faceLens(sit, 0, c); faceLens(run, PROFILE, c, 0.7); } };
+};
+if (ART) {
+  const kid = (front, side, h, sit) => ({ kid: true, look: imgLook({ front, side, h, sit }) });
+  Object.assign(CHARACTERS, {
+    'man-green': { look: imgLook({ front: 'man-green-front', side: 'man-green-side', h: 4.7 }) },
+    'woman-red': { look: imgLook({ front: 'woman-red-front', side: 'woman-red-side', h: 4.5 }) },
+    'old-man': { look: imgLook({ front: 'old-man-front', side: 'old-man-side', h: 4.4 }) },
+    'old-woman': { look: imgLook({ front: 'old-woman-front', side: 'old-woman-side', h: 4.3 }) },
+    'girl': kid('girl-front', 'girl-side', 3.4, 'sled-kid'),
+    'boy-blue': kid('boy-front', 'boy-side', 3.3, 'sled-kid'),
+    'sled-kid': kid('boy-front', 'boy-side', 3.3, 'sled-kid'),
+    'thrower': kid('thrower', null, 3.5),
+    'caroler-tophat': { look: imgLook({ front: 'caroler-tophat', h: 4.8 }) },
+    'caroler-hood': { look: imgLook({ front: 'caroler-hood', h: 4.7 }) },
+    'caroler-girl': kid('caroler-girl', null, 3.4),
+    'caroler-bell': { look: imgLook({ front: 'caroler-bell', h: 4.6 }) },
+    'caroler-couple': { r: 1.6, look: imgLook({ front: 'caroler-couple', h: 4.6 }) },
+    'caroler-candle': kid('caroler-candle', null, 3.4),
+    dog: { look: dogImg },
+  });
 }
 
 // ---- the cast ----------------------------------------------------------------------------------------------------
@@ -437,7 +504,7 @@ export function update(t, dt) {
     d.rig.run?.(d.walked, d.gait, t); d.rig.sit?.(d.mode === 'idle');
     d.body.rotation.x = 0.12 * Math.cos(ph) * d.gait + (d.mode === 'idle' ? 0.12 * Math.max(0, Math.sin(t * 0.9)) : 0);
     d.body.position.y = 0.09 * Math.abs(Math.sin(ph)) * d.gait; }
-  d.hinge.group.position.x = d.x; d.hinge.group.position.z = d.z; d.g.rotation.y = d.heading;
+  d.hinge.group.position.x = d.x; d.hinge.group.position.z = d.z; d.g.rotation.y = d.heading; d.rig.update?.(d);
   // sledders: sit, slide down the run, stand, walk back up beside it pulling the sled
   const SP = 14;
   for (const sd of sledders) {
