@@ -1,8 +1,9 @@
 // The residents (session D): small paper T-models (adults in long coats, children, a little dog) and what they do on
 // Christmas night. Couples stroll the paths, carolers sing by the giant tree, families dress snowmen, kids throw
 // snowballs and sled down the hill, families sip cocoa and swap presents at the market, and the dog chases the snowballs.
-// Every figure is built like the boy (parts/boy.js): each part a T of a front card with its profile card behind it,
-// legs on hip pivots that stride with the distance walked. Prints are shared by every figure that wears them. Motion runs
+// Each resident is one of the CHARACTERS (art/BRIEF.md sheets 05-07), whose look is a single swappable print function;
+// the behaviours only touch the small rig a look returns, so a T-model today (built like parts/boy.js: front and profile
+// cards, legs on hip pivots) and an imageCard figure tomorrow move the same. Prints are shared by every figure. Motion runs
 // on the fixed clock and resets on restart, so a capture replays exactly. Residents are moving solids: the boy walks
 // round them, walkers wait for him, and nobody leaves the paths and spots laid out here, which keep clear of the LOTS.
 // Exports: build, update, hitAt(x, z, from) (a snowball landed: the nearest resident flinches, a child throws one
@@ -17,7 +18,6 @@ import { K } from './props.js';
 import * as village from './village.js';
 
 const R = P2.rng(4040), TAU = Math.PI * 2;
-const pick = (a) => a[Math.floor(R() * a.length)];
 const clamp01 = (x) => Math.min(1, Math.max(0, x)), ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const wrapA = (a) => a - TAU * Math.round(a / TAU);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -37,8 +37,6 @@ export const setSlope = (pts) => { if (!Array.isArray(pts) || pts.length < 2) re
 let slope = [SPOTS.sled.top, SPOTS.sled.bottom];
 
 // ---- the palette: winter wool on a pale blue night ----------------------------------------------------------------
-const COATS = ['#7a2f3a', '#2f5d6e', '#5a4a7a', '#3c6a4c', '#8a5a38', '#b8563a', '#3b4a6b', '#9a7a3a'];
-const KNITS = [C.red, C.cream, C.gold, '#2f7a55', '#3f6fb0', '#d97a8a'];
 const SKINS = ['#f1d9b8', '#e7c09a', '#c99470', '#9a6545'];
 const HAIRS = ['#6b3a22', '#2e2018', '#c9a36a', '#a8502a', '#8e8e9a'];
 const LEGS = ['#4a3f5c', '#3a3a48', '#5a4636'];
@@ -131,10 +129,10 @@ const armPiece = (k, c, side) => memo(`a${k.r}${c}${side}`, () => P2.drawnPiece(
 // the stride (parts/boy.js): legs linear in distance through the stance, so a planted foot stays put
 const legAngle = (ph, A) => { const u = (ph / Math.PI) % 2; if (u >= 1) return A * (3 - 2 * u); const e = u * u * (3 - 2 * u); return A * (2 * e - 1); };
 
-/** A resident: { kid, coat, knit, scarf, skin, hair, hat, mouth, legs, pose: 'side' | 'hold' | 'throw', scale }. */
-function person(s) {
-  const k = s.kid ? DIM.kid : DIM.adult, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const h = k.top - k.hem, sk = `${s.coat}${s.scarf}${s.pose}`;
+/** The T-model look (like parts/boy.js): each part a front card with its profile card behind it, legs on hip pivots.
+ *  o: { kid, coat, knit, scarf, skin, hair, hat, mouth, legs, pose: 'side' | 'hold' | 'throw', holds }. */
+const tModel = (o) => (body, { pose = o.pose ?? 'side' } = {}) => {
+  const s = { mouth: 'smile', ...o, pose }, k = s.kid ? DIM.kid : DIM.adult, h = k.top - k.hem, sk = `${s.coat}${s.scarf}${s.pose}`;
   card(`cf${k.r}${sk}`, coatFront(k, s.coat, s.scarf, s.pose), body, { y: k.hem, back: plain(P2.shade(s.coat, -0.06)), name: 'coat' });
   const cs = coatSide(k, s.coat, s.scarf, s.pose); card(`cs${k.r}${sk}`, cs, body, { y: k.hem, z: behind(cs, 0), ry: PROFILE, name: 'coat side' });
   const hf = headFront(k, s, false), hz = 0.06;
@@ -147,19 +145,59 @@ function person(s) {
     arm = new THREE.Group(); arm.position.set(k.wt + 0.15, k.top - 0.06, 0); body.add(arm); const L = h * 0.6, as = armPiece(k, s.coat, 1);
     card(`a${k.r}${s.coat}0`, armPiece(k, s.coat, 0), arm, { y: -L, name: 'arm' }); card(`a${k.r}${s.coat}1`, as, arm, { y: -L, z: behind(as, 0), ry: PROFILE, name: 'arm side' });
   }
-  const scale = s.scale ?? k.scale, legLen = k.hip * scale, stepLen = legLen * 1.25, A = stepLen / (2 * legLen);
-  const hinge = H.popup(null, null, { node: g, height: (k.top + 3 * k.r) * scale, x: s.x ?? 0, z: s.z ?? 0, scale });
-  const p = { ...s, k, g, body, legs, arm, hinge, scale, x: s.x ?? 0, z: s.z ?? 0, y: 0, heading: s.heading ?? 0, walked: 0, gait: 0, flinch: -9, r: (s.kid ? 0.45 : 0.55) * scale,
-    top: (k.top + 2.4 * k.r) * scale, hand: [0, k.hem + h * 0.56, 0.24] };
-  p.stride = () => { const ph = (p.walked / stepLen) * Math.PI, l0 = legAngle(ph, A * p.gait), l1 = legAngle(ph + Math.PI, A * p.gait);
-    legs[0].rotation.x = -l0; legs[1].rotation.x = -l1; body.position.y = Math.abs(Math.sin(ph)) * 0.035 * p.gait; };
-  p.solid = { x: p.x, z: p.z, r: p.r, base: -Infinity, top: Infinity }; H.walk.solids.push(p.solid);
+  const stepLen = k.hip * k.scale * 1.25, A = stepLen / (2 * k.hip * k.scale);
+  return { h: k.top + 3 * k.r, top: k.top + 2.4 * k.r, hand: [0, k.hem + h * 0.56, 0.24], mouth: k.top + k.r * 0.55, holds: s.holds,
+    stride: (walked, gait) => { const ph = (walked / stepLen) * Math.PI; legs[0].rotation.x = -legAngle(ph, A * gait); legs[1].rotation.x = -legAngle(ph + Math.PI, A * gait); return Math.abs(Math.sin(ph)) * 0.035 * gait; },
+    arm: arm && ((a) => { arm.rotation.x = a; }),
+    sit: (on) => { if (!on) return null; for (const L of legs) L.rotation.x = 1.45; return 0.32 / k.scale - k.hip + 0.12; } };   // kneel on the sled
+};
+/** A look of two figures in one piece (the carolers arm in arm). */
+const pair = (a, b, gap = 0.44) => (body, o) => { const rigs = [[a, -gap], [b, gap]].map(([look, x]) => { const g = new THREE.Group(); g.position.x = x; body.add(g); return look(g, o); });
+  return { h: Math.max(...rigs.map((r) => r.h)), top: Math.max(...rigs.map((r) => r.top)), hand: rigs[0].hand, mouth: rigs[0].mouth }; };
+
+// ---- the characters: one look each, the only place the art lives ---------------------------------------------------
+// A look prints a resident into `body` (feet at y 0, facing +z, in model units: the world scales adults x1.75 and
+// children x1.5) and returns its rig, which is all the behaviours below ever touch, each hook optional:
+//   h, top      the hinge's height and where a snowball hits (model units)     hand  [x, y, z] for a held thing
+//   mouth       y of the mouth (cocoa)                   holds  a prop the behaviour puts in the hand ('book')
+//   stride(walked, gait) -> bob   swing the legs           arm(angle)  the throwing arm (+ back)
+//   sit(on) -> body y | null      kneel on the sled, or show a sitting card (set ownSled if it prints its own sled)
+//   update(p)   every step after placing (an image look turns its front card to the camera, or shows its side card,
+//               mirrored to the walking direction, while p.gait > 0.5)
+// Today every look is a T-model in the colours of art/BRIEF.md sheets 05-07; an imageCard look slots in under the same id
+// (and drops `holds` where the art prints the prop). The dog's rig: run(walked, gait, t), sit(on).
+const ch = (o) => ({ kid: !!o.kid, look: tModel(o) });
+const CHARACTERS = {
+  // adults (sheet 05)
+  'man-green': ch({ coat: '#2f5d4a', hat: 'cap', knit: '#5a4a3a', scarf: '#8e8e9a', skin: SKINS[0], hair: HAIRS[1], legs: LEGS[1] }),
+  'woman-red': ch({ coat: '#c8332b', hat: 'beanie', knit: C.cream, scarf: C.gold, skin: SKINS[1], hair: HAIRS[3], legs: LEGS[0] }),
+  'old-man': ch({ coat: '#6b3a22', hat: 'cap', knit: '#3a3a48', scarf: C.cream, skin: SKINS[0], hair: '#e8e8ee', legs: LEGS[2] }),
+  'old-woman': ch({ coat: '#3f6fb0', hat: 'bonnet', knit: '#2f6f7a', scarf: '#2f6f7a', skin: SKINS[2], hair: '#d8d8e0', legs: LEGS[0] }),
+  // children (sheet 06)
+  'girl': ch({ kid: true, coat: '#d9a03a', hat: 'beanie', knit: C.red, scarf: C.red, skin: SKINS[1], hair: HAIRS[0], legs: LEGS[0] }),
+  'boy-blue': ch({ kid: true, coat: '#3f6fb0', hat: 'beanie', knit: '#2f7a55', scarf: C.gold, skin: SKINS[3], hair: HAIRS[1], legs: LEGS[1] }),
+  'sled-kid': ch({ kid: true, coat: C.red, hat: 'earmuff', knit: C.cream, scarf: '#2f7a55', skin: SKINS[0], hair: HAIRS[2], legs: LEGS[1] }),
+  'thrower': ch({ kid: true, coat: '#2f6f7a', hat: 'beanie', knit: C.gold, scarf: C.red, skin: SKINS[2], hair: HAIRS[0], legs: LEGS[2] }),
+  // carolers (sheet 07): all singing; the T-models hold a book where the art will print a book, lantern, bell or candle
+  'caroler-tophat': ch({ coat: '#3a3046', hat: 'top', knit: C.red, scarf: C.red, skin: SKINS[0], hair: HAIRS[1], legs: LEGS[1], mouth: 'sing', holds: 'book' }),
+  'caroler-hood': ch({ coat: '#7a2f3a', hat: 'bonnet', knit: '#7a2f3a', scarf: C.gold, skin: SKINS[1], hair: HAIRS[0], legs: LEGS[0], mouth: 'sing', holds: 'book' }),
+  'caroler-girl': ch({ kid: true, coat: '#2f7a55', hat: 'bonnet', knit: C.cream, scarf: C.red, skin: SKINS[0], hair: HAIRS[3], legs: LEGS[0], mouth: 'sing', holds: 'book' }),
+  'caroler-bell': ch({ coat: C.red, hat: 'top', knit: '#2f5d4a', scarf: C.cream, skin: SKINS[2], hair: HAIRS[4], legs: LEGS[1], mouth: 'sing', holds: 'book' }),
+  'caroler-couple': { kid: false, r: 1.3, look: pair(tModel({ coat: '#3b4a6b', hat: 'cap', knit: C.gold, scarf: C.gold, skin: SKINS[1], hair: HAIRS[0], legs: LEGS[1], mouth: 'sing' }),
+    tModel({ coat: '#9a7a3a', hat: 'bonnet', knit: C.red, scarf: C.cream, skin: SKINS[0], hair: HAIRS[2], legs: LEGS[0], mouth: 'sing' })) },
+  'caroler-candle': ch({ kid: true, coat: '#5a4a7a', hat: 'beanie', knit: C.gold, scarf: C.red, skin: SKINS[3], hair: HAIRS[1], legs: LEGS[2], mouth: 'sing', holds: 'book' }),
+};
+
+/** A resident of character `id`, placed at { x, z, heading }; `pose` is a hint to looks that print one ('hold', 'throw'). */
+function person(id, { x = 0, z = 0, heading = 0, pose } = {}) {
+  const c = CHARACTERS[id], k = c.kid ? DIM.kid : DIM.adult, scale = k.scale, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const rig = c.look(body, { pose });
+  const hinge = H.popup(null, null, { node: g, height: rig.h * scale, x, z, scale });
+  const p = { id, kid: c.kid, rig, g, body, hinge, scale, x, z, y: 0, heading, walked: 0, gait: 0, flinch: -9, r: c.r ?? (c.kid ? 0.45 : 0.55) * scale, top: rig.top * scale, hand: rig.hand };
+  p.stride = () => { body.position.y = rig.stride ? rig.stride(p.walked, p.gait) : 0.05 * p.gait * Math.abs(Math.sin(p.walked * 3.2)); };
+  p.solid = { x, z, r: p.r, base: -Infinity, top: Infinity }; H.walk.solids.push(p.solid);
   ALL.push(p); return p;
 }
-
-/** A random outfit (seeded), with a few fields fixed by the caller. */
-const outfit = (o = {}) => ({ coat: pick(COATS), knit: pick(KNITS), scarf: pick(KNITS), skin: pick(SKINS), hair: pick(HAIRS), legs: pick(LEGS),
-  hat: o.kid ? pick(['beanie', 'beanie', 'earmuff']) : pick(['beanie', 'cap', 'earmuff', 'bonnet']), mouth: 'smile', pose: 'side', ...o });
 
 // ---- small props: song books, mugs, presents, snowballs, the snowman's things -----------------------------------------
 const PROPS = {
@@ -186,9 +224,9 @@ const snowmanPiece = () => memo('snowman', () => P2.drawnPiece((g, ink) => {
   for (const by of [2.1, 1.8, 1.15]) D.ell(g, 0, by, 0.075, 0.075);
 }, { w: 3.4, h: 3.6, name: 'snowman', finish: false }));
 
-// ---- the dog: a profile card, its face in front, four legs that bound, a tail that wags --------------------------------
-function dog(x, z) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const fur = '#b8834e', furD = '#7a4c2a';
+// ---- the dog's look (sheet 06): a profile card, its face in front, four legs that bound, a tail that wags --------------
+function dogLook(body) {
+  const fur = '#b8834e', furD = '#7a4c2a';
   const side = memo('dog', () => P2.drawnPiece((gg, ink) => {
     gg.fillStyle = ink(fur); D.ell(gg, -0.12, 0.55, 0.44, 0.2); D.rect(gg, 0.12, 0.5, 0.18, 0.34, 0.08); D.ell(gg, 0.3, 0.8, 0.2, 0.19); D.ell(gg, 0.47, 0.73, 0.13, 0.085);
     gg.fillStyle = ink(furD); D.ell(gg, 0.22, 0.86, 0.09, 0.17, -0.35); gg.fillStyle = ink(C.red); D.rect(gg, 0.1, 0.62, 0.17, 0.07, 0.03);
@@ -205,8 +243,14 @@ function dog(x, z) {
   for (const [lz, front] of [[0.18, 1], [-0.38, 0]]) for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * 0.075, 0.42, lz); body.add(piv); card('dogLeg', leg, piv, { y: -0.42, ry: PROFILE, name: 'dog leg' }); legs.push([piv, front]); }
   const tail = new THREE.Group(); tail.position.set(0, 0.62, -0.52); body.add(tail);
   card('dogTail', memo('dogTail', () => P2.drawnPiece((gg, ink) => { gg.fillStyle = ink(fur); P2.fillLimb(gg, 0, 0.06, -0.14, 0.16, -0.22, 0.32, 0.07, 0.04); }, { w: 0.6, h: 0.45, name: 'dog tail' })), tail, { ry: PROFILE, name: 'dog tail' });
-  const scale = 1.3, hinge = H.popup(null, null, { node: g, height: 1.4, x, z, scale });
-  return { g, body, legs, tail, hinge, scale, x, z, heading: 0, walked: 0, gait: 0, tx: x, tz: z, mode: 'idle', timer: 0, home: [x, z] };
+  return { h: 1.4 / 1.3,
+    run: (walked, gait, t) => { const s = Math.sin(walked / 0.55 * Math.PI) * gait; for (const [piv, front] of legs) piv.rotation.x = (front ? -0.7 : 0.7) * s; tail.rotation.y = 0.5 * Math.sin(t * (gait > 0.5 ? 9 : 13)); } };
+}
+CHARACTERS.dog = { look: dogLook };
+function dog(x, z) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const rig = CHARACTERS.dog.look(body), scale = 1.3, hinge = H.popup(null, null, { node: g, height: rig.h * scale, x, z, scale });
+  return { rig, g, body, hinge, scale, x, z, heading: 0, walked: 0, gait: 0, tx: x, tz: z, mode: 'idle', timer: 0, home: [x, z] };
 }
 
 // ---- the cast ----------------------------------------------------------------------------------------------------
@@ -214,10 +258,10 @@ const ALL = [], couples = [], carolers = [], fighters = [], sledders = [], famil
 let pup = null, puffs = null, life = null, clock = 0;
 
 // a walker ping-pongs along a polyline at `speed`, resting `rest` seconds at each end, side by side at `side` units
-function couple(path, phase, speed = 2.1) {
+function couple(path, phase, [ia, ib], speed = 2.1) {
   const pts = path.map(([x, z]) => [x, z]), segs = []; let L = 0;
   for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push([L, l, i]); L += l; }
-  const a = person(outfit({ pose: 'side' })), b = person(outfit({ pose: 'side', hat: pick(['bonnet', 'beanie', 'earmuff']) }));
+  const a = person(ia), b = person(ib);
   couples.push({ pts, segs, L, a, b, speed, s0: phase * L * 2, s: 0, rest: 3 });
 }
 const along = (c, s) => {   // ping-pong distance s -> point, the path's own direction there, and whether walking
@@ -231,16 +275,15 @@ const along = (c, s) => {   // ping-pong distance s -> point, the path's own dir
 
 function cast() {
   // couples along the lanes, under the lamps
-  couple([[9, -21], [18, -26], [32, -22]], 0.15);
-  couple([[8, -74], [24, -88], [32, -94]], 0.6);
-  couple([[-15, -54], [-24, -44], [-33, -38.5]], 0.35);
-  // carolers south-west of the giant tree, facing the square: a top hat, two bonnets, two children
+  couple([[9, -21], [18, -26], [32, -22]], 0.15, ['man-green', 'woman-red']);
+  couple([[8, -74], [24, -88], [32, -94]], 0.6, ['old-man', 'old-woman']);
+  couple([[-15, -54], [-24, -44], [-33, -38.5]], 0.35, ['woman-red', 'old-man']);
+  // carolers south-west of the giant tree, facing the square: the six of sheet 07, the children in front
   const book = (p) => carries.push({ item: propCard('book', p.scale * 0.8), keys: [[0, p, 'book']] });
-  [[112, 8.6, { hat: 'top', knit: C.red }], [131, 8.8, { hat: 'bonnet', knit: '#3f6fb0' }], [150, 8.8, { hat: 'top', knit: '#2f7a55' }], [168, 8.6, { hat: 'bonnet', knit: C.cream }],
-    [140, 6.6, { kid: true, hat: 'beanie', knit: C.red }]].forEach(([a, r, o], i) => {
+  [[112, 8.6, 'caroler-tophat'], [131, 8.8, 'caroler-hood'], [150, 8.8, 'caroler-bell'], [172, 8.7, 'caroler-couple'], [122, 6.4, 'caroler-candle'], [140, 6.6, 'caroler-girl']].forEach(([a, r, id], i) => {
     const x = TREE[0] + Math.cos(a * Math.PI / 180) * r, z = TREE[1] + Math.sin(a * Math.PI / 180) * r;
-    const p = person(outfit({ ...o, pose: 'hold', mouth: 'sing', x, z, heading: Math.atan2(2 - x, -44 - z) }));
-    p.sway = i * 0.35; carolers.push(p); book(p);
+    const p = person(id, { pose: 'hold', x, z, heading: Math.atan2(2 - x, -44 - z) });
+    p.sway = i * 0.35; carolers.push(p); if (p.rig.holds === 'book') book(p);
   });
   // two families dressing snowmen: the parent carries the hat (or scarf), a child the carrot nose, another pats it down
   SPOTS.snowmen.forEach(([sx, sz], i) => {
@@ -248,8 +291,8 @@ function cast() {
     const fwd = [Math.sin(yaw), Math.cos(yaw)], rt = [Math.cos(yaw), -Math.sin(yaw)], at = (lx, lz) => [sx + rt[0] * lx + fwd[0] * lz, sz + rt[1] * lx + fwd[1] * lz];
     const face = (x, z) => Math.atan2(sx - x, sz - z);
     const [px, pz] = at(-1.9, -1.5), [kx, kz] = at(1.9, -1.3), [jx, jz] = at(-1.6, 0.7);
-    const parent = person(outfit({ pose: 'hold', x: px, z: pz, heading: face(px, pz) })), kid = person(outfit({ kid: true, pose: 'hold', x: kx, z: kz, heading: face(kx, kz) }));
-    const kid2 = person(outfit({ kid: true, x: jx, z: jz, heading: face(jx, jz) })); kid2.pat = i * 0.7;
+    const parent = person(i ? 'man-green' : 'woman-red', { pose: 'hold', x: px, z: pz, heading: face(px, pz) }), kid = person(i ? 'boy-blue' : 'girl', { pose: 'hold', x: kx, z: kz, heading: face(kx, kz) });
+    const kid2 = person(i ? 'girl' : 'boy-blue', { x: jx, z: jz, heading: face(jx, jz) }); kid2.pat = i * 0.7;
     const slot = (ly, lz = 0.16) => ({ snowman: sm, x: sx, z: sz, yaw, ly: ly * 1.05, lz });
     // every 20 s: the hat (or scarf) goes on at 4.6 s, off again for another try at 19; the nose goes on at 9 s
     const t0 = i ? 128 : 126.9;
@@ -259,18 +302,18 @@ function cast() {
   });
   // the snowball fight, and the dog
   const [fx, fz] = SPOTS.fight;
-  [[3.5, 4.5], [-5.5, -1.5], [2.5, -5.5]].forEach(([dx, dz]) => fighters.push(person(outfit({ kid: true, pose: 'throw', x: fx + dx, z: fz + dz }))));
+  [[3.5, 4.5, 'thrower'], [-5.5, -1.5, 'girl'], [2.5, -5.5, 'boy-blue']].forEach(([dx, dz, id]) => fighters.push(person(id, { pose: 'throw', x: fx + dx, z: fz + dz })));
   pup = dog(fx + 1, fz + 1);
   // sledders: three children, each a run down and a walk back up
   for (let i = 0; i < 3; i++) {
-    const p = person(outfit({ kid: true, pose: 'hold' })), sled = new THREE.Group(); SCENE_ROOT.add(sled);
+    const p = person(['sled-kid', 'girl', 'boy-blue'][i], { pose: 'hold' }), sled = new THREE.Group(); SCENE_ROOT.add(sled);
     for (const s of [-1, 1]) { const m = card('sled', memo('sled', K.sled), sled, { x: s * 0.36, y: 0, ry: PROFILE, name: 'sled' }); m.scale.setScalar(0.48); }
     sledders.push({ p, sled, phase: i / 3, lane: -0.8 });
   }
   // families at the market: cocoa, and a present passed round
   SPOTS.market.forEach(([mx, mz], i) => {
     const members = [[-1.5, -0.2], [1.5, -0.1], [0.1, -1.1]].map(([dx, dz], j) => { const x = mx + dx, z = mz + dz;   // open to the south
-      return person(outfit({ kid: j === 2, pose: 'hold', x, z, heading: Math.atan2(mx - x, mz - 0.55 - z) })); });
+      return person([['old-man', 'old-woman', 'boy-blue'], ['man-green', 'woman-red', 'girl']][i][j], { pose: 'hold', x, z, heading: Math.atan2(mx - x, mz - 0.55 - z) }); });
     families.push(members);
     for (const [j, m] of members.entries()) if (j < 2 || !i) { m.mug = propCard('mug', m.scale * 0.85); m.sip = j * 2.3 + i * 1.1; }
     if (i) carries.push({ item: propCard('gift', 1.4), period: 9, t0: 0, keys: [[0, members[1], 'gift'], [1, members[2], 'gift'], [4, members[0], 'gift'], [7, members[1], 'gift']], hop: true });
@@ -335,7 +378,7 @@ export function hitAt(x, z, from = null) {
 const _v = new THREE.Vector3();
 const heroAt = () => H.hero?.group.position;
 const turnTo = (p, want, dt, rate = 6) => { p.heading = wrapA(p.heading + wrapA(want - p.heading) * (1 - Math.exp(-rate * dt))); };
-const place = (p) => { p.hinge.group.position.x = p.x; p.hinge.group.position.z = p.z; p.hinge.group.position.y = p.y; p.g.rotation.y = p.heading; p.solid.x = p.x; p.solid.z = p.z; };
+const place = (p) => { p.hinge.group.position.x = p.x; p.hinge.group.position.z = p.z; p.hinge.group.position.y = p.y; p.g.rotation.y = p.heading; p.solid.x = p.x; p.solid.z = p.z; p.rig.update?.(p); };
 const localToWorld = (p, [lx, ly, lz], out) => { p.g.updateWorldMatrix(true, false); return p.g.localToWorld(out.set(lx, ly, lz)); };
 
 export function update(t, dt) {
@@ -362,7 +405,7 @@ export function update(t, dt) {
     for (const [a, b, tt] of THROWS) { if (a !== i) continue; const [ar, ln] = throwPose(ct - tt); if (ar || ln) { arm = ar; lean = ln; tgt = fighters[b]; } }
     if (!tgt) { const nx = THROWS.find(([a, , tt]) => a === i && tt > ct) || THROWS.find(([a]) => a === i); tgt = fighters[nx[1]]; }
     turnTo(p, Math.atan2(tgt.x - p.x, tgt.z - p.z), dt, 5);
-    p.arm.rotation.x = arm; p.body.rotation.x = lean;
+    p.rig.arm?.(arm); p.body.rotation.x = lean;
   });
   for (const [a, b, tt] of THROWS) {     // a ball lands: the target flinches, snow puffs, the dog goes for it
     const land = cyc * ROUND + tt + FLIGHT;
@@ -390,10 +433,10 @@ export function update(t, dt) {
     else { moved = Math.min(dist, (d.mode === 'chase' ? 8.5 : 3) * dt); d.x += dx / dist * moved; d.z += dz / dist * moved; turnTo(d, Math.atan2(dx, dz), dt, 9); }
   }
   d.walked += moved; d.gait += ((moved > 1e-4 ? 1 : 0) - d.gait) * (1 - Math.exp(-dt * 10));
-  { const ph = d.walked / 0.55 * Math.PI, s = Math.sin(ph) * d.gait;
-    for (const [piv, front] of d.legs) piv.rotation.x = (front ? -0.7 : 0.7) * s;
+  { const ph = d.walked / 0.55 * Math.PI;
+    d.rig.run?.(d.walked, d.gait, t); d.rig.sit?.(d.mode === 'idle');
     d.body.rotation.x = 0.12 * Math.cos(ph) * d.gait + (d.mode === 'idle' ? 0.12 * Math.max(0, Math.sin(t * 0.9)) : 0);
-    d.body.position.y = 0.09 * Math.abs(Math.sin(ph)) * d.gait; d.tail.rotation.y = 0.5 * Math.sin(t * (d.gait > 0.5 ? 9 : 13)); }
+    d.body.position.y = 0.09 * Math.abs(Math.sin(ph)) * d.gait; }
   d.hinge.group.position.x = d.x; d.hinge.group.position.z = d.z; d.g.rotation.y = d.heading;
   // sledders: sit, slide down the run, stand, walk back up beside it pulling the sled
   const SP = 14;
@@ -410,16 +453,16 @@ export function update(t, dt) {
     if (!onSled && hero && Math.hypot(hero.x - x, hero.z - z) < 2.2) { x = p.x; z = p.z; y = p.y; }   // wait for the boy
     const m = Math.hypot(x - p.x, z - p.z); p.walked += onSled ? 0 : m; p.gait += ((!onSled && m > 1e-4 ? 1 : 0) - p.gait) * (1 - Math.exp(-dt * 8));
     p.x = x; p.y = y; p.z = z; turnTo(p, head, dt, onSled ? 12 : 6); p.stride();
-    const kneel = onSled ? 1 : 0;
-    for (const L of p.legs) L.rotation.x = kneel ? 1.45 : L.rotation.x;
-    p.body.position.y = kneel ? 0.32 / p.scale - p.k.hip + 0.12 : p.body.position.y; p.body.rotation.x = kneel && u > 0.4 && u < 4.2 ? -0.12 + 0.04 * Math.sin(u * 9) : 0;
+    const seat = p.rig.sit?.(onSled); if (onSled) p.body.position.y = seat ?? 0;
+    p.body.rotation.x = onSled && u > 0.4 && u < 4.2 ? -0.12 + 0.04 * Math.sin(u * 9) : 0;
+    sd.sled.visible = !(onSled && p.rig.ownSled);
     const f = [Math.sin(p.heading), Math.cos(p.heading)], sb = onSled ? 0 : -1.4;   // the sled under him, or behind him on its rope
     sd.sled.position.set(p.x + f[0] * sb, p.y + 0.02, p.z + f[1] * sb); sd.sled.rotation.y = onSled ? p.heading : Math.atan2(dirx, dirz) + Math.PI;
   }
   // the market: sips of cocoa
   for (const fam of families) for (const p of fam) if (p.mug) {
     const u = mod(t + p.sip, 7), up = u < 0.7 ? ease(u / 0.7) : u < 2 ? 1 : u < 2.7 ? 1 - ease((u - 2) / 0.7) : 0;
-    localToWorld(p, [0.1 * (1 - up), lerp(p.hand[1], p.k.top + p.k.r * 0.55, up), lerp(p.hand[2], 0.2, up)], _v); p.mug.position.copy(_v); p.mug.rotation.y = p.heading;
+    localToWorld(p, [0.1 * (1 - up), lerp(p.hand[1], p.rig.mouth ?? p.hand[1] + 0.6, up), lerp(p.hand[2], 0.2, up)], _v); p.mug.position.copy(_v); p.mug.rotation.y = p.heading;
   }
   // carried things: from hand to hand, or onto a snowman, on a small arc
   for (const c of carries) {
