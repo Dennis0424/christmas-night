@@ -13,13 +13,23 @@ import { H, C, D, THREE, TAU } from './common.js';
 import { ZONES } from './map.js';
 import { MUSIC } from '../story/timeline.js';
 
-const reindeer = (rudolph) => P2.drawnPiece((g, ink) => {
-  const L = (c, ...a) => { g.fillStyle = ink(c); P2.fillLimb(g, ...a); };
-  L(C.deerD, 0.55, 1.35, 1.0, 0.95, 1.5, 0.75, 0.24, 0.14); L(C.deerD, -0.6, 1.35, -1.0, 1.05, -1.55, 0.6, 0.26, 0.14);   // the far legs, galloping
+// ---- the art: one small print function per piece, every piece in side view facing right (+x), x centred on its card's
+// origin, y up from its base. These stand in for the illustrated sheets (art/BRIEF.md 03 and 04): to use those, make
+// each function return imageCard(png, { height: h, ... }) at the same origin. Nothing else changes: sizes and places,
+// in world units, are in TEAM; the gallop is a swap between three frames.
+// a reindeer in gallop frame f: 0 legs stretched out front and back, 1 gathered under the body, 2 crossing
+const LEGS = [
+  [[0.55, 1.35, 1.0, 0.95, 1.5, 0.75], [-0.6, 1.35, -1.0, 1.05, -1.55, 0.6], [0.75, 1.3, 1.05, 0.7, 1.75, 0.45], [-0.75, 1.35, -0.95, 0.8, -1.3, 0.2]],
+  [[0.55, 1.35, 0.35, 0.9, 0.05, 0.65], [-0.6, 1.35, -0.35, 0.95, 0.05, 0.75], [0.75, 1.3, 0.55, 0.75, 0.2, 0.45], [-0.75, 1.35, -0.45, 0.8, -0.05, 0.5]],
+  [[0.55, 1.35, 0.4, 0.85, 0.15, 0.55], [-0.6, 1.35, -0.5, 0.9, -0.85, 0.5], [0.75, 1.3, 0.85, 0.75, 0.7, 0.3], [-0.75, 1.35, -0.9, 0.8, -0.65, 0.3]],
+];
+const reindeer = (rudolph, f) => P2.drawnPiece((g, ink) => {
+  const L = (c, ...a) => { g.fillStyle = ink(c); P2.fillLimb(g, ...a); }, [ff, fb, nf, nb] = LEGS[f], hoof = (l) => D.ell(g, l[4], l[5], 0.1, 0.08);
+  L(C.deerD, ...ff, 0.24, 0.14); L(C.deerD, ...fb, 0.26, 0.14);                                                   // the far legs
   g.fillStyle = ink(C.cream); D.ell(g, -1.0, 1.75, 0.2, 0.14, 0.5);
   g.fillStyle = ink(C.deer); D.ell(g, 0, 1.5, 0.98, 0.5);
   L(C.deer, 0.7, 1.6, 0.95, 2.0, 1.2, 2.3, 0.5, 0.34);
-  L(C.deer, 0.75, 1.3, 1.05, 0.7, 1.75, 0.45, 0.26, 0.15); L(C.deer, -0.75, 1.35, -0.95, 0.8, -1.3, 0.2, 0.3, 0.15);
+  L(C.deer, ...nf, 0.26, 0.15); L(C.deer, ...nb, 0.3, 0.15);                                                      // the near legs
   g.fillStyle = ink(C.cream); D.ell(g, 0.5, 1.3, 0.34, 0.22, -0.3);
   g.fillStyle = ink(C.red); D.poly(g, [[0.62, 1.95], [1.02, 1.62], [1.14, 1.8], [0.74, 2.14]]);
   g.fillStyle = ink(C.gold); D.ell(g, 0.98, 1.6, 0.11, 0.11);
@@ -27,8 +37,9 @@ const reindeer = (rudolph) => P2.drawnPiece((g, ink) => {
   g.fillStyle = ink(C.deer); D.ell(g, 1.36, 2.45, 0.36, 0.27, -0.15); D.ell(g, 1.66, 2.36, 0.24, 0.18, -0.15);
   g.fillStyle = ink(C.deerD); D.poly(g, [[1.1, 2.62], [0.85, 2.82], [1.05, 2.5]]);
   g.fillStyle = ink(rudolph ? '#e0241c' : '#2a1810'); D.ell(g, 1.88, 2.38, rudolph ? 0.13 : 0.07, rudolph ? 0.13 : 0.07);
-  g.fillStyle = ink('#2a1810', 'print'); D.ell(g, 1.42, 2.52, 0.05, 0.06); D.ell(g, 1.75, 0.45, 0.1, 0.08); D.ell(g, -1.3, 0.2, 0.1, 0.08); D.ell(g, 1.5, 0.75, 0.09, 0.07); D.ell(g, -1.55, 0.6, 0.09, 0.07);
-}, { w: 4.4, h: 3.7, name: 'reindeer' });
+  g.fillStyle = ink('#2a1810', 'print'); D.ell(g, 1.42, 2.52, 0.05, 0.06); for (const l of LEGS[f]) hoof(l);
+}, { w: 4.4, h: 3.7, name: rudolph ? 'rudolph' : 'reindeer' });
+// the sleigh with Santa seated, his near arm left off (it waves on its own card)
 const sleigh = () => P2.drawnPiece((g, ink) => {
   const L = (c, ...a) => { g.fillStyle = ink(c); P2.fillLimb(g, ...a); };
   L(C.gold, -2.3, 0.14, 0, 0.1, 1.9, 0.14, 0.17, 0.17); L(C.gold, 1.9, 0.14, 2.55, 0.2, 2.5, 0.95, 0.17, 0.13);                 // the runner and its curl
@@ -47,7 +58,7 @@ const sleigh = () => P2.drawnPiece((g, ink) => {
   g.fillStyle = ink(C.cream); D.rect(g, -0.06, 3.02, 0.74, 0.17, 0.08); D.ell(g, -0.5, 3.5, 0.15, 0.15);
   g.fillStyle = ink('#2a1810', 'print'); D.ell(g, 0.45, 3.0, 0.04, 0.05); g.fillStyle = ink('#e59a8a', 'print'); D.ell(g, 0.56, 2.9, 0.07, 0.05);
 }, { w: 5.8, h: 4.0, name: 'sleigh' });
-// Santa's other arm, raised to wave: drawn from the shoulder (0, 0) up, a fur cuff and a green mitten
+// Santa's near arm, raised to wave: drawn from the shoulder (0, 0) up, a fur cuff and a green mitten
 const arm = () => P2.drawnPiece((g, ink) => {
   const L = (c, ...a) => { g.fillStyle = ink(c); P2.fillLimb(g, ...a); };
   L(C.red, 0, 0.15, 0.05, 0.5, 0.12, 0.85, 0.3, 0.22);
@@ -55,24 +66,49 @@ const arm = () => P2.drawnPiece((g, ink) => {
   g.fillStyle = ink(C.pine); D.ell(g, 0.13, 1.06, 0.17, 0.19); D.ell(g, 0.0, 1.0, 0.07, 0.11, 0.5);
 }, { w: 0.9, h: 1.4, name: 'santa arm' });
 
-// ---- the team ---------------------------------------------------------------------------------------------------------
-const RIDERS = [];
+const BASE = { thickness: 0.07, edgeWidth: 0.07, pxPerUnit: 46, back: 'mirror', folds: [], contact: { amount: 0, height: 0.4 } };
+const prints = new Map();      // one print per piece and frame; every copy reuses its material
+const card = (key, make, opts = {}) => {
+  const had = prints.get(key);
+  if (had) return makeCard(had.pts, { ...BASE, paper: H.paper, materials: had.mat });
+  const [pts, paint] = make(), c = makeCard(pts, { ...BASE, paper: H.paper, paint, ...opts });
+  prints.set(key, { pts, mat: c.material }); return c;
+};
+const fit = (c, nat, h) => { c.scale.setScalar(h / nat); const g = new THREE.Group(); g.add(c); return g; };   // the card h world units tall
+export const ART = {
+  sleigh: (h) => fit(card('sleigh', sleigh, { seed: 13 }), 4.0, h),
+  arm: (h) => fit(card('arm', arm, { seed: 15 }), 1.4, h),
+  deer: (h, f) => fit(card('deer' + f, () => reindeer(false, f), { seed: 11 + f }), 3.7, h),
+  rudolph: (h, f) => fit(card('rudolph' + f, () => { const [pts, paint] = reindeer(true, f); return [pts, (P) => { paint(P); P.glow((g) => D.ell(g, 1.88, 2.38, 0.15, 0.15)); }]; },
+    { seed: 21 + f, glow: 3.2, glowColor: '#ff3a24' }), 3.7, h),
+};
+
+// ---- the team, in world units: four pairs of reindeer and Rudolph leading, the rein, the sleigh, Santa's shoulder
+// (where the arm's card origin sits on the sleigh card) and Rudolph's nose (on his card). fps: gallop frames a second.
+const TEAM = {
+  deer: { h: 3.33, fps: 8, slots: [0, 1, 2, 3].flatMap((i) => [[-3.8 + i * 3.3, 0.7], [-3.4 + i * 3.3, -0.7]]) },
+  rudolph: { x: 9.7, h: 3.33, nose: [1.69, 2.14, 0.2] },
+  sleigh: { x: -8.6, h: 4.0, shoulder: [-0.05, 2.45, 0.09] },
+  arm: { h: 1.4 },
+  rein: { x: 0.7, y: 1.68, len: 15.4 },
+  scale: 0.92,
+};
+const RIDERS = [];             // [hold, pivot height, bob pace, gallop frames | null]
 let team = null, waveArm = null, nose = null, noseHold = null;
 function buildTeam() {
-  const G = new THREE.Group(), base = { paper: H.paper, thickness: 0.07, edgeWidth: 0.07, pxPerUnit: 46, back: 'mirror', folds: [], contact: { amount: 0, height: 0.4 } };
-  const put = (mesh, x, z, s, pace) => { const hold = new THREE.Group(); hold.position.set(x, 1.5 * s, z); mesh.scale.setScalar(s); mesh.position.y = -1.5 * s; hold.add(mesh); G.add(hold); RIDERS.push([hold, 1.5 * s, pace]); return hold; };
-  const [dp, dpaint] = reindeer(false), first = makeCard(dp, { ...base, paint: dpaint, seed: 11 });
-  for (let i = 0; i < 4; i++) for (const s of [1, -1]) put(i === 0 && s === 1 ? first : makeCard(dp, { ...base, materials: first.material }), -3.8 + i * 3.3 + (s < 0 ? 0.4 : 0), s * 0.7, 0.9, 7);
-  const [rp, rpaint] = reindeer(true);
-  noseHold = put(makeCard(rp, { ...base, seed: 12, glow: 3.2, glowColor: '#ff3a24', paint: (P) => { rpaint(P); P.glow((g) => D.ell(g, 1.88, 2.38, 0.15, 0.15)); } }), 9.7, 0, 0.9, 7);
-  const [sp, spaint] = sleigh(), sh = put(makeCard(sp, { ...base, paint: spaint, seed: 13 }), -8.6, 0, 1, 2.2);
-  const [ap, apaint] = arm(); waveArm = new THREE.Group(); waveArm.position.set(-0.05, 0.95, 0.09); waveArm.add(makeCard(ap, { ...base, paint: apaint, seed: 15 })); sh.add(waveArm);
-  const rein = makeCard(P2.shape.rect(15.4, 0.11), { ...base, seed: 14, paint: (P) => P.fill('#d9c7a2') }); rein.position.set(0.7, 1.68, 0); rein.rotation.z = -0.02; G.add(rein);
+  const G = new THREE.Group();
+  const put = (x, z, h, pace, frames) => { const hold = new THREE.Group(); hold.position.set(x, h * 0.4, z); for (const c of frames) { c.position.y = -h * 0.4; hold.add(c); } G.add(hold); RIDERS.push([hold, h * 0.4, pace, frames.length > 1 ? frames : null]); return hold; };
+  const gallop = (make, h) => [0, 1, 2].map((f) => make(h, f));
+  for (const [x, z] of TEAM.deer.slots) put(x, z, TEAM.deer.h, 7, gallop(ART.deer, TEAM.deer.h));
+  noseHold = put(TEAM.rudolph.x, 0, TEAM.rudolph.h, 7, gallop(ART.rudolph, TEAM.rudolph.h));
+  const sh = put(TEAM.sleigh.x, 0, TEAM.sleigh.h, 2.2, [ART.sleigh(TEAM.sleigh.h)]);
+  waveArm = new THREE.Group(); waveArm.position.set(TEAM.sleigh.shoulder[0], TEAM.sleigh.shoulder[1] - TEAM.sleigh.h * 0.4, TEAM.sleigh.shoulder[2]); waveArm.add(ART.arm(TEAM.arm.h)); sh.add(waveArm);
+  const rein = makeCard(P2.shape.rect(TEAM.rein.len, 0.11), { ...BASE, paper: H.paper, seed: 14, paint: (P) => P.fill('#d9c7a2') }); rein.position.set(TEAM.rein.x, TEAM.rein.y, 0); rein.rotation.z = -0.02; G.add(rein);
   // Rudolph's nose as a light: a glowing red paper disc that turns to the lens, larger with distance so it reads as a
   // light between the clouds and stays a nose up close
   nose = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3424').multiplyScalar(3.2), toneMapped: false }));
-  nose.position.set(1.88 * 0.9, (2.38 - 1.5) * 0.9, 0.2); nose.castShadow = false; noseHold.add(nose);
-  G.rotation.order = 'YZX'; G.scale.setScalar(0.92); G.visible = false; H.scene.add(G); team = G; return G;
+  const [nx, ny, nz] = TEAM.rudolph.nose; nose.position.set(nx, ny - TEAM.rudolph.h * 0.4, nz); nose.castShadow = false; noseHold.add(nose);
+  G.rotation.order = 'YZX'; G.scale.setScalar(TEAM.scale); G.visible = false; H.scene.add(G); team = G; return G;
 }
 
 // ---- flights: keys [t, x, y, z], a smooth curve through them (Hermite, tangents from the neighbours) ---------------------
@@ -165,12 +201,15 @@ export function update(t, dt, S) {
     const yaw = Math.atan2(-_b.z, _b.x), hs = Math.hypot(_b.x, _b.z);
     pathAt(f.keys, t + 0.15, _p, _v); let turn = Math.atan2(-_v.z, _v.x) - yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     team.rotation.set(THREE.MathUtils.clamp(-turn * 1.6, -0.4, 0.4), yaw, THREE.MathUtils.clamp(Math.atan2(_b.y, hs) * 0.7, -0.3, 0.3));
-    RIDERS.forEach(([hold, y0, pace], i) => { hold.position.y = y0 + (pace > 3 ? 0.2 : 0.1) * Math.sin(t * pace + i * 0.9); hold.rotation.z = (pace > 3 ? 0.1 : 0.04) * Math.sin(t * pace + i * 0.9 + 1.2); });
+    RIDERS.forEach(([hold, y0, pace, frames], i) => {
+      hold.position.y = y0 + (pace > 3 ? 0.2 : 0.1) * Math.sin(t * pace + i * 0.9); hold.rotation.z = (pace > 3 ? 0.1 : 0.04) * Math.sin(t * pace + i * 0.9 + 1.2);
+      if (frames) { const f = Math.floor(t * TEAM.deer.fps + i * 1.3) % 3; frames.forEach((c, j) => { c.visible = j === f; }); }   // the gallop
+    });
     const [w0, w1] = f.wave, up = Math.min(1, Math.max(0, Math.min(t - w0, w1 - t) / 0.35));
     waveArm.rotation.z = -2.5 + up * (2.5 + 0.3 + 0.45 * Math.sin((t - w0) * 13));
     team.updateMatrixWorld(); nose.getWorldPosition(_p); noseHold.getWorldQuaternion(_wq);
     nose.quaternion.copy(_wq.invert().multiply(H.camera.quaternion));
-    nose.scale.setScalar(THREE.MathUtils.clamp(_p.distanceTo(H.camera.position) * 0.0055, 0.15, 1.4) / 0.92);
+    nose.scale.setScalar(THREE.MathUtils.clamp(_p.distanceTo(H.camera.position) * 0.0055, 0.15, 1.4) / TEAM.scale);
   }
   drawTrails(t);
 }
