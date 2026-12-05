@@ -47,12 +47,12 @@ export function register(S) {
   // were chosen clear of the woods and the house lots (no tree or wall between the lens and the subject)
   const orbit = (look, a0, a1, d, y0, y1 = y0) => (t, k) => { const e = ease(k), a = (a0 + (a1 - a0) * e) * Math.PI / 180;
     return { pos: [look[0] + Math.sin(a) * d, y0 + (y1 - y0) * e, look[2] + Math.cos(a) * d], look }; };
-  const [ax, , az] = SPOTS.sled.top, [bx, , bz] = SPOTS.sled.bottom;
+  const [ax, ay, az] = SPOTS.sled.top, [bx, by, bz] = SPOTS.sled.bottom;
   S.shot(129.5, 134.5, orbit([s1x + 0.4, 2.3, s1z - 0.6], 32, 12, 12.5, 4.8, 4.4));   // the snowmen: the hat goes on (~132.4)
-  S.shot(134.5, 139.5, orbit([fx + 0.8, 1.6, fz - 0.2], -12, 8, 17.5, 6.8, 6.2));            // the snowball fight and the dog
-  S.shot(139.5, 144.5, orbit([(ax + bx) / 2, 1.5, (az + bz) / 2], 300, 322, 17, 7.5, 8.5)); // the sled run, side on
+  S.shot(134.5, 139.5, orbit([fx + 0.8, 1.6, fz - 0.2], -60, -48, 15.5, 6.8, 6.2));            // the snowball fight and the dog
+  S.shot(139.5, 144.5, orbit([(ax + bx) / 2, 1.5 + (ay + by) / 2, (az + bz) / 2], 300, 322, 17, 7.5 + (ay + by) / 2, 8.5 + (ay + by) / 2)); // the sled run, side on
   S.shot(144.5, 150, orbit([cx + 0.2, 3.2, cz - 0.8], 40, 18, 16.5, 7.2, 6.2));             // the carolers under the giant tree
-  S.shot(150, 155, orbit([mx + 0.3, 2.3, mz - 0.2], -12, 12, 12, 5.4, 4.9));             // the market: cocoa, a present going round
+  S.shot(150, 155, orbit([mx + 0.3, 2.3, mz - 0.2], -42, -33, 12, 5.4, 4.9));             // the market: cocoa, a present going round
   // back to him: over his shoulder, the square and the tree glowing ahead
   const shoulder = (p, e) => ({ pos: add(p, mix([0.55, 5.0, 6.4], [0.35, 4.6, 4.9], e)), look: mix([tx, 2.2, tz], [tx, 2.9, tz], e), fov: 30 });
   S.shot(155, 160, (t, k) => { const p = hero(), c = shoulder(p, ease(k)); return { ...c, focus: [p.x, p.y + 2.2, p.z] }; });

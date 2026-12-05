@@ -30,7 +30,7 @@ export const SPOTS = {
   snowmen: [[-48.5, -32.5], [-46, -42.5]],     // the playground's west edge (session E's playground is to the east)
   fight: [-12.5, -44.5],                       // the snowball fight, between the playground path and the road
   sled: { top: [-54, 0, -95], bottom: [-38, 0, -80] },   // down the hill toward the square (village.slope replaces it)
-  market: [[30.3, -58.6], [37.1, -58.4]],      // two families in the market lane, at the ornaments and candles huts (village.stalls)
+  market: [[30.6, -52.3], [37, -51.4]],        // at the market (village.stalls): the hot chocolate stand, then between the two stands
 };
 export const setSlope = (pts) => { if (!Array.isArray(pts) || pts.length < 2) return;
   slope = pts.map((p) => (p.length === 2 ? [p[0], 0, p[1]] : p)); SPOTS.sled.top = slope[0]; SPOTS.sled.bottom = slope[slope.length - 1]; };   // the story's sled shot follows
@@ -265,7 +265,7 @@ function cast() {
   for (let i = 0; i < 3; i++) {
     const p = person(outfit({ kid: true, pose: 'hold' })), sled = new THREE.Group(); SCENE_ROOT.add(sled);
     for (const s of [-1, 1]) { const m = card('sled', memo('sled', K.sled), sled, { x: s * 0.36, y: 0, ry: PROFILE, name: 'sled' }); m.scale.setScalar(0.48); }
-    sledders.push({ p, sled, phase: i / 3, lane: (i - 1) * 2.2 });
+    sledders.push({ p, sled, phase: i / 3, lane: -0.8 });
   }
   // families at the market: cocoa, and a present passed round
   SPOTS.market.forEach(([mx, mz], i) => {
@@ -399,7 +399,7 @@ export function update(t, dt) {
   const SP = 14;
   for (const sd of sledders) {
     const p = sd.p, u = mod(t / SP + sd.phase, 1) * SP, top = slopeAt(0), bot = slopeAt(1), dirx = bot[0] - top[0], dirz = bot[2] - top[2], len = Math.hypot(dirx, dirz);
-    const nx = -dirz / len, nz = dirx / len, lane = sd.lane, back = 2.6;
+    const nx = -dirz / len, nz = dirx / len, lane = sd.lane, back = 1.7;   // one slides on the left half of the deck (village.js: 3.4 wide), the others climb back up the right half
     let k, onSled, x, y, z, head;
     if (u < 4.2) { k = ease(u / 4.2) * 0.7 + clamp01((u - 0.4) / 3.8) ** 2 * 0.3; onSled = true; head = Math.atan2(dirx, dirz); }
     else if (u < 5) { k = 1; onSled = u < 4.6; head = Math.atan2(dirx, dirz); }
