@@ -1,11 +1,12 @@
 // Session E. The Snowman Playground (ZONES.playground). E at the snow pile starts a snowball; walking pushes it and it
 // grows by swapping to a bigger printed card (four sizes, never scaled); E lets go, or by the ink ring stacks it: a
 // base, a middle (it gets its buttons and stick arms), a head (its face and carrot). Then the hat box and the scarf
-// basket beside it dress him (E cycles the hat / the scarf colour). A finished snowman stays. Behind a snow fort three
+// basket beside it dress him (E cycles the hat / the scarf). The snowman's pieces are cutouts of the generated sheet
+// art/sheets/08-snowman-parts.png (cut into art/cutouts/snowman). A finished snowman stays. Behind a snow fort three
 // village kids start a snowball fight when he comes near: placeholders until session D's children kit lands (swap
 // kidPiece() for D's model and keep the addTarget / throwBall calls). Exploration only.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { makeCard } from 'papercraft/lib/paperkit-3d.js';
+import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { H, C, D, SN, THREE, snowShade } from '../parts/common.js';
 import { interactable, onThrow } from './controls.js';
@@ -21,37 +22,18 @@ const catchUp = (u) => (u <= 0 ? 0 : u < 1 ? sm(0, 1, u) + 0.35 * Math.sin(Math.
 const popK = (u) => (u >= 1 ? 1 : Math.max(0.001, 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2));   // motion.md section 9: the pop verb
 
 let S = null, clock = 0, life = null, puff = null, tier = 0, rolling = false, hatI = -1, scarfI = -1, marker = null, fightUntil = -1;
-const slots = [], pops = [], deco = { hats: [], scarves: [] }, kids = [];
+const slots = [], pops = [], deco = { hats: [], scarves: [], arms: [] }, kids = [];
 const pc = () => window.__papercraft;
 const explore = () => S.mode === 'explore';
 
 // ---- prints ---------------------------------------------------------------------------------------------------------
 const disc = (r) => { const p = []; for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, k = 1 + (rr() - 0.5) * 0.05; p.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); } return p; };
-const ballPaint = (r, kind) => (P) => {
-  const { r: rnd } = P;
-  P.gradient('#ffffff', P2.mix(C.snowLo, '#ffffff', 0.25), 0.6); P.felt(0.5);
-  P.draw((g) => { g.strokeStyle = 'rgba(110,132,186,0.32)'; g.lineCap = 'round'; for (let k = 0; k < 4; k++) { g.lineWidth = r * 0.06; g.beginPath(); const a0 = rnd() * 6.3; g.arc((rnd() - 0.5) * r * 0.3, (rnd() - 0.5) * r * 0.3, r * (0.3 + k * 0.17), a0, a0 + 1.6 + rnd()); g.stroke(); } });
-  P.layer((g) => { for (let k = 0; k < 4; k++) D.ell(g, (rnd() - 0.5) * r * 1.2, (rnd() - 0.2) * r * 1.1, r * 0.2, r * 0.13, rnd()); }, C.snowHi, { ...SN, depth: 0.5 });
-  P.layer((g) => { g.lineWidth = r * 0.05; g.beginPath(); const a = rnd() * 6.3; g.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); g.lineTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); g.stroke(); }, '#6a4630', { depth: 0.4 });   // a rolled-in twig: the turn reads
-  const q = r / 0.72;
-  if (kind === 'face') P.layer((g) => { D.ell(g, -0.2 * q, 0.2 * q, 0.07, 0.08); D.ell(g, 0.2 * q, 0.2 * q, 0.07, 0.08); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.36; D.ell(g, Math.cos(a) * 0.3 * q, (-0.02 + Math.sin(a) * 0.28) * q, 0.045, 0.045); } }, '#2a2233', { depth: 0.4 });
-  if (kind === 'buttons') P.layer((g) => { for (const y of [0.42, 0.06, -0.3]) D.ell(g, 0.03, y * q, 0.08, 0.08); }, '#2a2233', { depth: 0.4 });
-  P.innerShade('#4f66a6', { alpha: 0.35, blurPx: 9 });
-};
-const HATS = [
-  P2.drawnPiece((g, ink) => { g.fillStyle = ink('#3a3046'); D.rect(g, -0.66, 0, 1.32, 0.15, 0.05); D.rect(g, -0.42, 0.08, 0.84, 0.82, 0.06);
-    g.fillStyle = ink(C.red); D.rect(g, -0.42, 0.16, 0.84, 0.17); g.fillStyle = ink(C.green); D.ell(g, 0.2, 0.3, 0.13, 0.07, 0.5); D.ell(g, 0.34, 0.27, 0.13, 0.07, -0.4); g.fillStyle = ink(C.red); D.ell(g, 0.27, 0.34, 0.06, 0.06); }, { w: 1.5, h: 1.0, name: 'top hat' }),
-  P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.blue); D.ell(g, 0, 0.12, 0.6, 0.62); g.fillStyle = ink(C.cream); D.rect(g, -0.62, 0, 1.24, 0.24, 0.1); D.ell(g, 0, 0.8, 0.2, 0.2);
-    g.fillStyle = ink(C.cream, 'print'); for (const y of [0.4, 0.55]) D.rect(g, -0.55, y, 1.1, 0.06); }, { w: 1.4, h: 1.1, name: 'bobble hat' }),
-  P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.pine); D.rect(g, -0.6, 0, 1.2, 0.14, 0.06); for (let i = 0; i < 6; i++) { const x = -0.5 + i * 0.2; D.ell(g, x, 0.2, 0.09, 0.2, (i % 2 ? -1 : 1) * 0.35); }
-    g.fillStyle = ink(C.red); for (const x of [-0.3, 0.02, 0.33]) D.ell(g, x, 0.18, 0.07, 0.07); }, { w: 1.4, h: 0.5, name: 'holly crown' }),
-  P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.red); D.poly(g, [[-0.55, 0.12], [0.55, 0.12], [0.2, 0.7], [0.7, 0.62], [0.74, 0.5], [0.05, 0.98]]); g.fillStyle = ink(C.cream); D.rect(g, -0.62, 0, 1.24, 0.24, 0.1); D.ell(g, 0.76, 0.5, 0.14, 0.14); }, { w: 1.7, h: 1.1, name: 'santa hat' }),
-];
-const SCARVES = [C.red, C.green, C.blue, C.gold, '#8a4a8a'];
-const scarfPiece = (c) => P2.drawnPiece((g, ink) => { g.fillStyle = ink(c); D.rect(g, -0.72, 0.7, 1.44, 0.3, 0.13); D.poly(g, [[0.15, 0.85], [0.45, 0.85], [0.5, 0.05], [0.22, 0.0]]);
-  g.fillStyle = ink(c === C.gold ? C.red : C.cream, 'print'); D.rect(g, 0.24, 0.24, 0.24, 0.06); D.rect(g, 0.25, 0.38, 0.24, 0.06); D.rect(g, -0.4, 0.72, 0.06, 0.26); D.rect(g, -0.2, 0.72, 0.06, 0.26); }, { w: 1.6, h: 1.05, name: 'scarf' });
-const carrot = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#e8842c'); D.poly(g, [[0, 0.1], [0, -0.1], [0.62, 0.0]]); g.fillStyle = ink('#b5601c', 'print'); D.rect(g, 0.18, -0.07, 0.03, 0.13); D.rect(g, 0.34, -0.05, 0.03, 0.09); }, { w: 0.8, h: 0.3, name: 'carrot' });
-const arm = P2.fromDrawing((g) => { P2.fillLimb(g, 0, 0.1, 0.5, 0.35, 1.15, 0.5, 0.15, 0.1); P2.fillLimb(g, 0.75, 0.4, 0.95, 0.7, 1.2, 0.82, 0.1, 0.08); P2.fillLimb(g, 0.8, 0.4, 1.05, 0.3, 1.3, 0.22, 0.1, 0.08); }, { w: 2.8, h: 1.0, name: 'stick arm' });
+// the snowman: cutouts of the generated sheet, loaded before build() (it is synchronous)
+const ART = Object.fromEntries(await Promise.all(['ball-big', 'ball-buttons', 'ball-face', 'ball-small', 'hat-top', 'hat-bobble', 'hat-knit', 'hat-bucket', 'scarf-red', 'scarf-stripe', 'arm-left', 'arm-right']
+  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/snowman/${n}.png`, import.meta.url).href; await i.decode(); return [n, i]; })));
+const cuts = new Map();   // one card per piece and size; repeats are clones, sharing its textures
+const cut = (n, height) => { const k = `${n}@${height}`; if (!cuts.has(k)) cuts.set(k, imageCard(ART[n], { height, paper: H.paper, rim: 0, back: 'mirror', contact: 0 })); return cuts.get(k).clone(); };
+const HATS = ['hat-top', 'hat-bobble', 'hat-knit', 'hat-bucket'], SCARVES = ['scarf-red', 'scarf-stripe'];
 const kidPiece = (coat, hat, scarf) => P2.drawnPiece((g, ink) => {
   g.fillStyle = ink('#3a2418'); D.rect(g, -0.36, 0, 0.3, 0.3, 0.1); D.rect(g, 0.06, 0, 0.3, 0.3, 0.1);
   g.fillStyle = ink('#4a3f5c'); D.rect(g, -0.32, 0.22, 0.24, 0.55); D.rect(g, 0.08, 0.22, 0.24, 0.55);
@@ -104,18 +86,16 @@ function scenery() {
   marker.rotation.x = -Math.PI / 2; marker.position.set(BUILD[0], 0.025, BUILD[1] + 0.6); marker.castShadow = false; H.scene.add(marker);
 }
 
-// ---- the three balls: one hinge each, four size cards in it (a print per size, shared), the dressed variants -------
+// ---- the three balls: one hinge each, four size cards in it (a card per size, shared), the dressed variants --------
 function buildSlots() {
-  const outline = SIZES.map(disc), plain = SIZES.map((r, k) => H.printed(outline[k], ballPaint(r, 'plain'), { cross: true }));
-  const o = H.cardOpts(...BUILD);
-  const card = (k, mat) => makeCard(outline[k], { ...o, materials: mat, folds: [], contact: { amount: 0 } });
   for (let i = 0; i < 3; i++) {
     const node = new THREE.Group(), cap = i === 0 ? 3 : 3 - i, holders = [];
     for (let k = 0; k <= cap; k++) {
-      const g = new THREE.Group(); g.position.y = SIZES[k]; g.visible = false; node.add(g);
-      const pl = card(k, plain[k]); g.add(pl);
-      let alt = null;
-      if (i > 0 && k >= MIN[i]) { alt = card(k, H.printed(outline[k], ballPaint(SIZES[k], i === 1 ? 'buttons' : 'face'), { cross: true })); alt.visible = false; g.add(alt); }
+      const r = SIZES[k], g = new THREE.Group(); g.position.y = r; g.visible = false; node.add(g);
+      const card = (n) => { const c = cut(n, 2 * r); c.position.y = -r; g.add(c); return c; };   // centred: it spins about its middle
+      const pl = card(k < 2 ? 'ball-small' : 'ball-big');
+      const alt = i > 0 && k >= MIN[i] ? card(i === 1 ? 'ball-buttons' : 'ball-face') : null;
+      if (alt) alt.visible = false;
       holders.push({ g, pl, alt });
     }
     node.visible = false;
@@ -123,15 +103,9 @@ function buildSlots() {
     slots.push({ h, node, holders, size: 0, rolled: 0, spin: 0, x: 0, z: 0, y0: h.group.position.y, out: false, lift: null, hop: -9 });
   }
 }
-function dressing() {
-  const o = H.cardOpts(...BUILD), g = new THREE.Group(); g.position.set(BUILD[0], 0, BUILD[1]); H.scene.add(g); deco.group = g;
-  const add = ([pts, paint], seed, extra = {}) => { const m = makeCard(pts, { ...o, paint, seed, ...extra }); m.visible = false; g.add(m); return m; };
-  deco.carrot = add(carrot, 5321, { folds: [], back: 'mirror' });
-  deco.arms = [-1, 1].map((s) => { const piv = new THREE.Group(); piv.scale.x = s; piv.visible = false; g.add(piv);
-    piv.add(makeCard(arm, { ...o, seed: 5322, folds: [], contact: { amount: 0 }, paint: (P) => { P.fill('#6a4630'); P.innerShade('#22140a', { alpha: 0.3, blurPx: 3 }); } })); return piv; });
-  deco.hats = HATS.map((p, i) => add(p, 5330 + i, { folds: [] }));
-  deco.scarves = SCARVES.map((c, i) => add(scarfPiece(c), 5340 + i, { folds: [] }));
-}
+// arms, hats and scarves are cut when their ball lands, sized to it (the balls come in four sizes; nothing scales)
+function dressing() { const g = new THREE.Group(); g.position.set(BUILD[0], 0, BUILD[1]); H.scene.add(g); deco.group = g; }
+const dress = (n, height, y, z) => { const c = cut(n, height); c.position.set(0, y, z); c.visible = false; deco.group.add(c); return c; };
 const pop = (obj) => { obj.visible = true; pops.push({ obj, t0: clock }); };
 
 // ---- rolling, stacking, dressing ------------------------------------------------------------------------------------
@@ -150,7 +124,7 @@ function startBall() {
 const bottoms = () => { const b = [0]; for (let i = 1; i < 3; i++) b[i] = b[i - 1] + 2 * SIZES[slots[i - 1].size] - 0.3 * SIZES[slots[i].size]; return b; };
 function stack() {
   const s = cur(); rolling = false;
-  s.lift = { t0: clock, x0: s.x, z0: s.z, y0: s.y0, spin0: Math.atan2(Math.sin(s.spin), Math.cos(s.spin)), y1: bottoms()[tier] };
+  s.lift = { t0: clock, x0: s.x, z0: s.z, y0: s.y0, spin0: Math.atan2(Math.sin(s.spin), Math.cos(s.spin)), yaw0: s.h.group.rotation.y, y1: bottoms()[tier] };
 }
 function landed(s) {
   const i = tier, b = bottoms(), r = SIZES[s.size];
@@ -158,12 +132,14 @@ function landed(s) {
   if (s.holders[s.size].alt) { s.holders[s.size].pl.visible = false; s.holders[s.size].alt.visible = true; }
   puff.spawn([BUILD[0], b[i] + 0.2, BUILD[1] + 0.6], { count: 16, speed: [0.4, 1.0], life: [0.5, 0.9] });
   if (i === 0) H.walk.solid(BUILD[0], BUILD[1], r * 0.9);
-  if (i === 1) deco.arms.forEach((a, k) => { a.position.set((k ? 1 : -1) * r * 0.86, b[1] + r * 1.1, ZOFF[1] - 0.1); a.t0 = clock; a.visible = true; });
-  if (i === 2) {
-    deco.carrot.position.set(0.02, b[2] + r * 1.02, ZOFF[2] + 0.12); pop(deco.carrot);
-    const top = b[2] + 2 * r;
-    for (const h of deco.hats) h.position.set(0, top - 0.16, ZOFF[2] + 0.1);
-    for (const sc of deco.scarves) sc.position.set(0, b[2] - 0.8, ZOFF[2] + 0.16);
+  if (i === 1) deco.arms = ['arm-right', 'arm-left'].map((n, k) => {   // each print reaches away from its thick end: that end at the shoulder
+    const sd = k ? 1 : -1, piv = new THREE.Group(), c = cut(n, 1.3 * r);
+    c.position.set(sd * c.userData.card.width * 0.46, -0.26 * r, 0); piv.add(c);
+    piv.position.set(sd * r * 0.86, b[1] + r * 1.1, ZOFF[1] - 0.1); piv.t0 = clock; deco.group.add(piv); return piv;
+  });
+  if (i === 2) {   // the face print carries its carrot
+    deco.hats = HATS.map((n) => dress(n, 1.2 * r, b[2] + 1.7 * r, ZOFF[2] + 0.1));
+    deco.scarves = SCARVES.map((n) => dress(n, 1.9 * r, b[2] - 1.48 * r, ZOFF[2] + 0.16));
     marker.visible = false;
   }
   tier++;
@@ -246,14 +222,14 @@ export function update(t, dt) {
       const L = s.lift, u = Math.min(1, (t - L.t0) / 0.5), e = sm(0, 1, u);
       s.x = L.x0 + (BUILD[0] - L.x0) * e; s.z = L.z0 + (BUILD[1] + ZOFF[tier] - L.z0) * e;
       s.h.group.position.set(s.x, L.y0 + (L.y1 - L.y0) * e + 1.2 * Math.sin(Math.PI * u), s.z);
-      hd.g.rotation.z = L.spin0 * (1 - e);
+      hd.g.rotation.z = L.spin0 * (1 - e); s.h.group.rotation.y = L.yaw0 * (1 - e);   // turning to face front as it goes on
       if (u >= 1) landed(s);
       continue;
     }
     if (s === slots[tier] || (rolling && s === cur())) {
       const u = (t - s.hop) / 0.25;
       s.h.group.position.set(s.x, s.y0 + (u < 1 ? 0.2 * Math.sin(Math.PI * u) : 0), s.z);
-      hd.g.rotation.z = s.spin;
+      hd.g.rotation.z = s.spin; s.h.group.rotation.y = Math.atan2(H.camera.position.x - s.x, H.camera.position.z - s.z);   // a ball looks the same from every side: its card turns to the eye
     }
   }
   for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i], u = (t - q.t0) / 0.22; q.obj.scale.setScalar(popK(u)); if (u >= 1) pops.splice(i, 1); }

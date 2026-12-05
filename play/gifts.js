@@ -1,11 +1,11 @@
-// Session E. Hidden Gifts: the ten presents Santa dropped, one at each GIFT_SPOT (parts/map.js), each a folded paper
-// box with a bow, tucked behind a drift, a bush or a log pile of its own. E picks one up (it folds away flat) and the
+// Session E. Hidden Gifts: the ten presents Santa dropped, one at each GIFT_SPOT (parts/map.js), each a cutout of the
+// generated sheet art/sheets/13-presents.png (cut into art/cutouts/gifts), tucked behind a drift, a bush or a log pile. E picks one up (it folds away flat) and the
 // paper tag at the top right counts them. After all ten a big present rises in the square; opening it lets its walls
 // fall open, its lid swings up with the Christmas message printed inside, a little tree pops up, and Santa
 // (santa.lowPass) and the fireworks (fireworks.finale) join in (session B's, called guarded). Exploration only; the
 // finds are kept in localStorage. ?debug: window.__gifts = { pick(i), all(), reset() }.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { makeCard, prismFold } from 'papercraft/lib/paperkit-3d.js';
+import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { H, C, D, SN, THREE, snowShade } from '../parts/common.js';
 import { GIFT_SPOTS } from '../parts/map.js';
@@ -15,7 +15,9 @@ import * as fireworks from '../parts/fireworks.js';
 
 const KEY = 'christmas-night.gifts.v1', N = GIFT_SPOTS.length;
 const BIG = { x: 8, z: -51, w: 3.4, h: 2.6, yaw: -0.5 };                          // the big present in the square
-const WRAPS = [[C.red, C.gold], [C.blue, C.cream], [C.green, C.red], [C.gold, C.red], [C.cream, C.green]];
+// the seven closed presents of the sheet (its eighth, an open box, is left out), loaded before build() (it is synchronous)
+const ART = await Promise.all(['red', 'cream', 'blue', 'gold', 'polka', 'stripe', 'stack']
+  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/gifts/${n}.png`, import.meta.url).href; await i.decode(); return i; }));
 const rr = P2.rng(5201), between = (a, b) => a + rr() * (b - a);
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const catchUp = (u) => (u <= 0 ? 0 : u < 1 ? sm(0, 1, u) + 0.35 * Math.sin(Math.PI * u) * u : 1 + 0.16 * Math.exp(-3.5 * (u - 1)) * Math.sin(26 * (u - 1)));
@@ -73,23 +75,19 @@ const COVER = {
 
 // ---- the ten gifts ----------------------------------------------------------------------------------------------
 function buildGifts() {
-  const bows = WRAPS.map(([, rb]) => { const [pts, paint] = bow(rb); return { pts, mat: H.printed(pts, (P) => { paint(P); P.glow((g) => D.poly(g, star(0, 0.62, 0.2, 0.09))); }) }; });
+  const cards = ART.map((img) => imageCard(img, { height: img.naturalHeight * 0.0043, paper: H.paper, rim: 0, back: 'mirror' }));   // one print per present, the same scale for all
   GIFT_SPOTS.forEach(([x, z], i) => {
-    const [c, rb] = WRAPS[i % WRAPS.length], w = between(1.05, 1.3), hh = between(0.85, 1.05);
-    const node = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -w], [-w / 2, -w]], { h: hh, roof: 'flat', center: true, paper: H.paper, seed: 5210 + i * 13,
-      paints: { wall: wrapPaint(c, rb), roof: lidPaint(c, rb) }, print: H.cardOpts(x, z) });
-    const box = S.keepFlat(H.popup(null, null, { node, height: hh, x, z, yaw: between(0.35, 0.75) * (i % 2 ? 1 : -1), solid: 0.5, sight: false }));
-    const b = bows[i % WRAPS.length], bowH = S.keepFlat(H.popup(b.pts, null, { materials: b.mat, parent: node.userData.top, x: 0, z: 0, yaw: 0, order: box.order + 0.3 }));
-    H.glowing(bowH.group);
+    const node = cards[i % cards.length].clone();
+    const box = S.keepFlat(H.popup(null, null, { node, height: node.userData.card.height, x, z, yaw: between(-0.35, 0.35), solid: 0.5, sight: false }));
     COVER[['drift', 'bush', 'logs'][i % 3]](x + between(-0.4, 0.4), z + 1.5);
-    const g = { i, x, z, box, bow: bowH, hideAt: -1 };
+    const g = { i, x, z, box, hideAt: -1 };
     g.item = interactable({ x, z, r: 2.8, label: 'Pick up the gift', when: () => S.mode === 'explore' && !state.found[i], use: () => pick(g) });
     gifts.push(g);
   });
 }
 function pick(g) {
   state.found[g.i] = true; save();
-  H.fold(g.bow, false); H.fold(g.box, false, 0.1); g.hideAt = clock + 1.2;
+  H.fold(g.box, false); g.hideAt = clock + 1.2;
   sparkle.spawn([g.x, 1.3, g.z], { count: 18, speed: [0.7, 1.4], life: [0.8, 1.3] });
   swingT = clock; tag();
   if (count() === N) { big.group.visible = true; H.fold(big.h, true, 0.6); }
@@ -178,9 +176,9 @@ export function build(s) {
   sparkle = life.bursts({ capacity: 160, cut: 'confetti', colors: [C.gold, C.red, C.cream, '#7fe0a0'], size: [0.06, 0.1], gravity: 1.2, drag: 1.6 });
   H.onRestart(() => life.reset());
   buildGifts(); buildBig(); buildTag();
-  for (const g of gifts) if (state.found[g.i]) { g.box.group.visible = false; g.bow.group.visible = false; }
+  for (const g of gifts) if (state.found[g.i]) g.box.group.visible = false;
   S.onExplore(() => {   // the gifts Santa dropped stand up for the hunt; the big present if it was earned
-    gifts.forEach((g, k) => { if (!state.found[g.i]) { H.fold(g.box, true, 0.4 + k * 0.08); H.fold(g.bow, true, 0.75 + k * 0.08); } });
+    gifts.forEach((g, k) => { if (!state.found[g.i]) H.fold(g.box, true, 0.4 + k * 0.08); });
     if (count() === N) { big.group.visible = true; H.fold(big.h, true, 0.5); if (state.opened) big.openT = -1e3; }
   });
   if (new URLSearchParams(location.search).has('debug')) window.__gifts = { pick: (i) => pick(gifts[i]), all: () => gifts.forEach((g) => !state.found[g.i] && pick(g)), reset: () => { try { localStorage.removeItem(KEY); } catch { /* */ } location.reload(); } };
@@ -188,7 +186,7 @@ export function build(s) {
 
 export function update(t, dt) {
   clock = t; life.update(dt);
-  for (const g of gifts) if (g.hideAt > 0 && t > g.hideAt) { g.box.group.visible = false; g.bow.group.visible = false; g.hideAt = -1; }
+  for (const g of gifts) if (g.hideAt > 0 && t > g.hideAt) { g.box.group.visible = false; g.hideAt = -1; }
   poseBig(t);
   const show = S.mode === 'explore' && !new URLSearchParams(location.search).has('capture');
   tagEl.style.display = tagEl.thread.style.display = show ? '' : 'none';
