@@ -152,10 +152,13 @@ function rink() {
 }
 
 // ---- the Wishing Tree: the ribbon tree, the table of blank tags, a low stone wall behind, lanterns ---------------------------
+export let wishTree = null;                   // the ribbon tree's cross card: play/wishes.js ties the wish tags onto it
+export const TAG_TABLE = [31, -91.2, 0.2];    // x, z, yaw
 function wishing() {
   const W = ZONES.wishingTree;
-  put('wish-tree', W.x + 1, W.z - 1.5, { yaw: Math.PI / 4, solid: 1.2, sway: 0.05 });
-  put('tag-table', 31, -91.2, { yaw: 0.2, wall: 0.5 });
+  wishTree = copy('wish-tree');
+  put('wish-tree', W.x + 1, W.z - 1.5, { yaw: Math.PI / 4, solid: 1.2, sway: 0.05, node: wishTree });   // yaw: wishes.js picks the faces that look south
+  put('tag-table', TAG_TABLE[0], TAG_TABLE[1], { yaw: TAG_TABLE[2], wall: 0.5 });
   for (const [x, z, yaw] of [[30.5, -103, 0.3], [34.4, -104.2, 0.08], [38.4, -104.3, -0.06], [42.3, -103.2, -0.3]]) put('stone-wall', x, z, { yaw, wall: 0.35 });
   for (const [x, z] of [[29.4, -97], [44.2, -92.4]]) put('lantern-pole', x, z, { yaw: 0, solid: 0.3 });
   for (const [x, z] of [[40.6, -90.6], [43.2, -95.8]]) put('stump', x, z, { solid: 0.4 });

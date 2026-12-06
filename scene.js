@@ -42,6 +42,7 @@ import * as snowball from './play/snowball.js';
 import * as rink from './play/rink.js';
 import * as lookout from './play/lookout.js';
 import * as market from './play/market.js';
+import * as wishes from './play/wishes.js';
 import * as sound from './audio/sound.js';
 import * as score from './audio/score.js';
 import * as ch1 from './story/ch1.js';
@@ -73,12 +74,12 @@ for (const [x, z] of [[-3, -13.4], [17.5, 2.6]]) { drift(x, z); mark(x, z, 4); }
 const hero = boy.placeBoy();
 
 // ---- every other part and play module (each seeds its own random) -----------------------------------------------------
-const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, market, lookout, sound, score, boy, dressing, rink, trail];   // rink glides him before trail stamps
+const MODULES = [sky, village, interior, people, santa, fireworks, aurora, housePlay, playground, gifts, snowball, market, lookout, wishes, sound, score, boy, dressing, rink, trail];   // rink glides him before trail stamps
 for (const m of [sky, village, interior, people, fireworks, aurora, housePlay, playground, gifts, snowball, sound, score]) m.build(S);
 H.spots.flight = santa.build(S).position;
 dressing.build(S, hero.group.position);                                      // yards, roadsides, meadows, rink, wishing tree, viewpoint, animals
 for (const [x, z, r] of dressing.placed) mark(x, z, r);
-for (const m of [market, lookout, rink, trail]) m.build(S);                // round 2: cocoa, the telescope, skating, footprints and breath
+for (const m of [market, lookout, wishes, rink, trail]) m.build(S);        // round 2: cocoa, the telescope, the wish tags, skating, footprints and breath
 
 // ---- the fill: woods round the village, a few groups inside it, never on a zone, a lot or a path ------------------------
 reseed(202);
