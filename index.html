@@ -28,16 +28,27 @@
     [aria-label^="Sound"] { top: 12px; left: 14px !important; bottom: auto !important; }   /* off the stick */
   }
   @media (pointer: coarse) and (orientation: portrait) { .gate { display: grid; } .gate .begin { display: none; } .gate .turn { display: block; } }
+  .gate.help .begin { display: block !important; } .gate.help .turn { display: none !important; }   /* it cannot run: say so, whichever way up */
+  .gate.help small { font-variant: normal; letter-spacing: 0; font-size: 14px; line-height: 1.4; max-width: 34em; margin-inline: auto; }
   @media (max-height: 500px) { .greet { top: 10px; font-size: 24px; } }
 </style>
 <script>
   // phones and tablets print the paper at 0.6 of the desktop scale (the harness reads ?res=): an iPhone refuses a canvas
   // over 16.7 Mpx (the desktop ground is 23.5) and a phone has far less memory for the ~1100 printed cards
   if (matchMedia('(pointer: coarse)').matches && !/[?&]res=/.test(location.search)) { const q = new URLSearchParams(location.search); q.set('res', '0.6'); history.replaceState(null, '', '?' + q + location.hash); }
-  // a failure while it loads is written on the card (a phone has no console to read)
-  const oops = (m) => { const g = document.getElementById('gate'); if (g && !g.dataset.ready) g.querySelector('.begin small').textContent = 'it stopped: ' + m; };
+  // when it cannot run, the card says why and what to try (a phone has no console to read)
+  const help = (title, line) => {
+    const g = document.getElementById('gate'); if (!g) return addEventListener('DOMContentLoaded', () => help(title, line));
+    g.dataset.ready = 1; g.classList.add('on', 'help');
+    const b = g.querySelector('.begin'); b.innerHTML = '<b>Christmas Night</b><i></i><small></small>';
+    b.querySelector('i').textContent = title; b.querySelector('small').textContent = line;
+  };
+  const noGL = () => help('Your browser has 3D graphics turned off',
+    'Quit the browser completely and open the link again. Still stuck? In Chrome: Settings › System › Use graphics acceleration, then Relaunch. Or try another browser.');
+  const oops = (m = '') => { if (/WebGL/i.test(m)) noGL(); else if (!document.getElementById('gate')?.dataset.ready) help('It stopped while folding', m + ' · reload the page to try again'); };
   addEventListener('error', (e) => oops(e.message));
   addEventListener('unhandledrejection', (e) => oops(e.reason?.message || String(e.reason)));
+  { const c = document.createElement('canvas').getContext('webgl2'); if (!c) noGL(); else c.getExtension('WEBGL_lose_context')?.loseContext(); }
 </script>
 <!-- needs to be served over http (the modules import each other) and online once for three.js -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>

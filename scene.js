@@ -128,5 +128,19 @@ H.onStep((t, dt) => {
   for (const m of MODULES) m.update?.(t, dt, S);
   controls.update(t, dt);
 });
+
+// ---- the prints go to the graphics card and their canvases are let go ------------------------------------------------
+// Nothing repaints a texture once it is built, and holding both copies of ~1100 prints (~0.4 GB on a desktop) is what
+// made laptops' and phones' browsers give up. Prints made later (wish tags, baubles) keep their canvas. A lost context
+// cannot upload them again, so the page reloads once; a second loss says what to try (index.html's card).
+{
+  const uses = new Map();
+  H.scene.traverse((o) => { for (const m of [o.material, o.customDepthMaterial, o.customDistanceMaterial].flat()) if (m) for (const k in m) {
+    const t = m[k]; if (t?.isTexture && t.image instanceof HTMLCanvasElement) { if (!uses.has(t.image)) uses.set(t.image, new Set()); uses.get(t.image).add(t); } } });
+  for (const [c, ts] of uses) { for (const t of ts) H.renderer.initTexture(t); c.width = c.height = 1; }
+  H.renderer.domElement.addEventListener('webglcontextlost', () => {
+    if (sessionStorage.getItem('cn-lost')) { if (typeof noGL === 'function') noGL(); } else { sessionStorage.setItem('cn-lost', 1); location.reload(); }
+  });
+}
 H.start();
 begin();

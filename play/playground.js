@@ -30,7 +30,7 @@ const explore = () => S.mode === 'explore';
 const disc = (r) => { const p = []; for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, k = 1 + (rr() - 0.5) * 0.05; p.push([Math.cos(a) * r * k, Math.sin(a) * r * k]); } return p; };
 // the snowman: cutouts of the generated sheet, loaded before build() (it is synchronous)
 const ART = Object.fromEntries(await Promise.all(['ball-big', 'ball-buttons', 'ball-face', 'ball-small', 'hat-top', 'hat-bobble', 'hat-knit', 'hat-bucket', 'scarf-red', 'scarf-stripe', 'arm-left', 'arm-right']
-  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/snowman/${n}.png`, import.meta.url).href; await i.decode(); return [n, i]; })));
+  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/snowman/${n}.webp`, import.meta.url).href; await i.decode(); return [n, i]; })));
 const cuts = new Map();   // one card per piece and size; repeats are clones, sharing its textures
 const cut = (n, height) => { const k = `${n}@${height}`; if (!cuts.has(k)) cuts.set(k, imageCard(ART[n], { height, paper: H.paper, rim: 0, back: 'mirror', contact: 0 })); return cuts.get(k).clone(); };
 const HATS = ['hat-top', 'hat-bobble', 'hat-knit', 'hat-bucket'], SCARVES = ['scarf-red', 'scarf-stripe'];

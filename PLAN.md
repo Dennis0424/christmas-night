@@ -16,7 +16,7 @@ Round 1 covers the whole story and three activities: Your Christmas House, the S
 python3 -m http.server 8123        # or the launch.json entry for your session (christmas-a..f: ports 8124-8129)
 ```
 
-Open `http://localhost:<port>/`. The live site is on GitHub Pages at https://dennis0424.github.io/christmas-night/, served from `main` as it is (`.nojekyll`): every push to `main` publishes. Add these URL switches to test:
+Open `http://localhost:<port>/`. The live site is on GitHub Pages at https://dennis0424.github.io/christmas-night/, served from `main` as it is (`.nojekyll`): every push to `main` publishes. The site loads the cutouts as WebP (about 5 MB, against 34 MB of PNG masters): after cutting new art run `python3 art/webp.py`. Phones print the paper at `?res=0.6`, and every print's canvas is let go once it is on the graphics card (scene.js). Add these URL switches to test:
 
 | Switch | Effect |
 |---|---|

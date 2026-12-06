@@ -27,7 +27,7 @@ export function printText(g, s, x, y, size, color, { font = 'Georgia, serif', we
 // One function per printed piece, each an imageCard at one print scale (never stretched). heroDoll lays them out:
 // every pivot, layer and offset is there, in world units.
 /** A cut-out of art/cutouts (p: '<sheet>/<piece>'), decoded. */
-export const cutout = (p) => { const i = new Image(); i.src = new URL(`../art/cutouts/${p}.png`, import.meta.url).href; return i.decode().then(() => i); };
+export const cutout = (p) => { const i = new Image(); i.src = new URL(`../art/cutouts/${p}.webp`, import.meta.url).href; return i.decode().then(() => i); };
 const STEP_PHASES = ['contact', 'pass', 'opposite', 'return'];
 const WALK_FRAMES = {
   front: STEP_PHASES.map((phase) => `walk-front-${phase}`),

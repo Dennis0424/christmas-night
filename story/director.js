@@ -131,7 +131,7 @@ const hold = (on) => { if (on === held) return; held = on; if (on) pc().step(0);
 function phone() {
   const gate = document.getElementById('gate');
   if (!gate) return;
-  gate.dataset.ready = 1;                                                   // built: the loading card's work is done
+  gate.dataset.ready = 1; gate.classList.remove('help');                    // built: the loading card's work is done
   if (!matchMedia('(pointer: coarse)').matches || Q.has('capture')) { waiting = false; gate.classList.remove('on'); return; }
   gate.querySelector('.begin').innerHTML = '<b>Christmas Night</b><i>Tap to begin</i><small>sound on &middot; a short story, then the village is yours</small>';
   const settle = () => hold(waiting || upright.matches);

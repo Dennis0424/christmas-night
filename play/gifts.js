@@ -18,7 +18,7 @@ const KEY = 'christmas-night.gifts.v1', N = GIFT_SPOTS.length;
 const BIG = { x: 8, z: -51, w: 3.4, h: 2.6, yaw: -0.5 };                          // the big present in the square
 // the seven closed presents of the sheet (its eighth, an open box, is left out), loaded before build() (it is synchronous)
 export const ART = await Promise.all(['red', 'cream', 'blue', 'gold', 'polka', 'stripe', 'stack']
-  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/gifts/${n}.png`, import.meta.url).href; await i.decode(); return i; }));
+  .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/gifts/${n}.webp`, import.meta.url).href; await i.decode(); return i; }));
 const rr = P2.rng(5201), between = (a, b) => a + rr() * (b - a);
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const catchUp = (u) => (u <= 0 ? 0 : u < 1 ? sm(0, 1, u) + 0.35 * Math.sin(Math.PI * u) * u : 1 + 0.16 * Math.exp(-3.5 * (u - 1)) * Math.sin(26 * (u - 1)));

@@ -262,7 +262,7 @@ const CUTS = {
   '07': ['caroler-tophat', 'caroler-hood', 'caroler-girl', 'caroler-bell', 'caroler-couple', 'caroler-candle'],
 };
 const ART = await Promise.all(Object.entries(CUTS).flatMap(([sheet, names]) => names.map((n) => {
-  const img = new Image(); img.src = new URL(`../art/cutouts/${sheet}/${n}.png`, import.meta.url).href; return img.decode().then(() => [n, img]); })))
+  const img = new Image(); img.src = new URL(`../art/cutouts/${sheet}/${n}.webp`, import.meta.url).href; return img.decode().then(() => [n, img]); })))
   .then(Object.fromEntries).catch((e) => { console.warn('people: the villager art did not load; using the T-models', e); return null; });
 // one imageCard per picture and size, cloned for every other resident wearing it (geometry, prints and shadow shapes shared)
 const artCards = new Map();

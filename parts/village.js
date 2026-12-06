@@ -13,7 +13,7 @@ import { ZONES, LOTS, PATHS, GIFT_SPOTS, inZone, pathDist } from './map.js';
 
 // the cutouts (art/cutouts/14-village-items, cut from art/sheets/14-village-items.png), loaded before build() runs
 const ART = Object.fromEntries(await Promise.all(['market-stall', 'street-lamp', 'pole-lantern', 'bench', 'sled', 'fence', 'signpost', 'drinks-cart'].map(async (n) => {
-  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error(`village: missing cutout ${n}.png`)); img.src = new URL(`../art/cutouts/14-village-items/${n}.png`, import.meta.url).href; }); return [n, img]; })));
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error(`village: missing cutout ${n}.png`)); img.src = new URL(`../art/cutouts/14-village-items/${n}.webp`, import.meta.url).href; }); return [n, img]; })));
 
 export const houses = [];    // { x, z, yaw, w, d, style, door: [x, z] just outside it, chimney: { object, offset } }
 export const lanterns = [];  // { x, z, y }: every lantern and street lamp (y = the lantern's height)

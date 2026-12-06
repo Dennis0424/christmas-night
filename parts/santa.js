@@ -17,7 +17,7 @@ import { MUSIC } from '../story/timeline.js';
 // piece in side view facing right. Each ART function mounts its piece in its own frame, h world units tall and never
 // stretched: the sleigh stands on the bottom-centre of its runners, the arm turns on its shoulder, a reindeer stands on
 // its hooves round its body centre with its three gallop frames registered on the nose tip. TEAM places them.
-const load = (p) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(`santa: missing art/cutouts/${p}.png`)); i.src = new URL(`../art/cutouts/${p}.png`, import.meta.url).href; });
+const load = (p) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(`santa: missing art/cutouts/${p}.png`)); i.src = new URL(`../art/cutouts/${p}.webp`, import.meta.url).href; });
 const [SLEIGH, ARM, ...GALLOP] = await Promise.all(['03-santa/santa-sleigh', '03-santa/santa-arm', ...['deer', 'rudolph'].flatMap((n) => [1, 2, 3].map((f) => `04-reindeer/${n}-${f}`))].map(load));
 // landmarks measured on the cutouts, in pixels: each piece's opaque height, its anchor, the points the team hangs on
 const PX = {
