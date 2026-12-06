@@ -211,7 +211,8 @@ const PROPS = {
   scarf: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.green); D.rect(g, -0.62, 0.5, 1.24, 0.26, 0.11); D.poly(g, [[0.2, 0.6], [0.5, 0.6], [0.58, 0.0], [0.3, 0.04]]); g.fillStyle = ink(C.red, 'print'); D.rect(g, -0.5, 0.58, 0.18, 0.1); D.rect(g, -0.1, 0.58, 0.18, 0.1); D.rect(g, 0.34, 0.16, 0.2, 0.08); }, { w: 1.4, h: 0.85, name: 'snowman scarf' }),
   nose: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#e8842c'); D.poly(g, [[0, 0], [0, 0.17], [0.5, 0.07]]); g.fillStyle = ink('#c86a1c', 'print'); D.rect(g, 0.12, 0.04, 0.02, 0.1); D.rect(g, 0.24, 0.05, 0.02, 0.07); }, { w: 1.1, h: 0.3, name: 'carrot' }),
 };
-const propCard = (kind, scale = 1) => { const m = card(`p${kind}`, memo(`p${kind}`, PROPS[kind]), SCENE_ROOT, { name: kind }); m.scale.setScalar(scale); return m; };
+// props and the sled's runners are lopsided: back: false prints the back through, true to the cut ('mirror' only suits symmetric cards)
+const propCard = (kind, scale = 1) => { const m = card(`p${kind}`, memo(`p${kind}`, PROPS[kind]), SCENE_ROOT, { name: kind, back: false }); m.scale.setScalar(scale); return m; };
 let SCENE_ROOT = null;
 
 // ---- the snowmen being dressed: a T of two printed planes, bare-headed, the dressing carried by the family ----------
@@ -369,12 +370,12 @@ function cast() {
   });
   // the snowball fight, and the dog
   const [fx, fz] = SPOTS.fight;
-  [[3.5, 4.5, 'thrower'], [-5.5, -1.5, 'girl'], [2.5, -5.5, 'boy-blue']].forEach(([dx, dz, id]) => fighters.push(person(id, { pose: 'throw', x: fx + dx, z: fz + dz })));
+  [[-1.5, 2.5, 'thrower'], [-5.5, -1.5, 'girl'], [2.5, -5.5, 'boy-blue']].forEach(([dx, dz, id]) => fighters.push(person(id, { pose: 'throw', x: fx + dx, z: fz + dz })));
   pup = dog(fx + 1, fz + 1);
   // sledders: three children, each a run down and a walk back up
   for (let i = 0; i < 3; i++) {
     const p = person(['sled-kid', 'girl', 'boy-blue'][i], { pose: 'hold' }), sled = new THREE.Group(); SCENE_ROOT.add(sled);
-    for (const s of [-1, 1]) { const m = card('sled', memo('sled', K.sled), sled, { x: s * 0.36, y: 0, ry: PROFILE, name: 'sled' }); m.scale.setScalar(0.48); }
+    for (const s of [-1, 1]) { const m = card('sled', memo('sled', K.sled), sled, { x: s * 0.36, y: 0, ry: PROFILE, name: 'sled', back: false }); m.scale.setScalar(0.48); }
     sledders.push({ p, sled, phase: i / 3, lane: -0.8 });
   }
   // families at the market: cocoa, and a present passed round

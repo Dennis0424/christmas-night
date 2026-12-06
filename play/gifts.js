@@ -44,13 +44,12 @@ const lidPaint = (c, rb) => (P) => {
   wrapPaint(c, rb, { band: false })(P);
   P.layer((g) => { D.rect(g, cx - 0.13, box.y0 - 0.1, 0.26, box.h + 0.2); D.rect(g, box.x0 - 0.1, cy - 0.13, box.w + 0.2, 0.26); }, rb, { depth: 0.6 });
 };
-const bow = (rb) => P2.drawnPiece((g, ink) => {
-  g.fillStyle = ink(P2.shade(rb, -0.12)); P2.fillLimb(g, -0.06, 0.05, -0.2, -0.05, -0.32, -0.18, 0.12, 0.1); P2.fillLimb(g, 0.06, 0.05, 0.2, -0.05, 0.3, -0.2, 0.12, 0.1);
+const bow = (rb) => P2.drawnPiece((g, ink) => {   // it stands on the lid: two loops, the knot, a gold star resting on the loops
   g.fillStyle = ink(rb); D.ell(g, -0.24, 0.2, 0.26, 0.17, 0.45); D.ell(g, 0.24, 0.2, 0.26, 0.17, -0.45);
   g.fillStyle = ink(P2.shade(rb, -0.2), 'print'); D.ell(g, -0.24, 0.2, 0.12, 0.06, 0.45); D.ell(g, 0.24, 0.2, 0.12, 0.06, -0.45);
   g.fillStyle = ink(P2.shade(rb, 0.1)); D.ell(g, 0, 0.12, 0.11, 0.11);
-  g.fillStyle = ink(C.gold); D.poly(g, star(0, 0.62, 0.2, 0.09));
-}, { w: 1.1, h: 0.95, name: 'bow' });
+  g.fillStyle = ink(C.gold); D.poly(g, star(0, 0.5, 0.2, 0.09));
+}, { w: 1.1, h: 0.8, name: 'bow' });
 function star(cx, cy, R, r) { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? r : R; p.push([cx + Math.cos(a) * k, cy + Math.sin(a) * k]); } return p; }
 const sail = (w, h, lean) => { const p = [[w / 2, 0]]; for (let i = 1; i < 26; i++) { const t = i / 26, k = Math.min(1, Math.abs((0.5 - t) * 2 - lean)); p.push([w / 2 - t * w, h * (1 - k ** 1.8)]); } p.push([-w / 2, 0]); return P2.roughen(p, rr); };
 // what each gift hides behind: a snow drift, a snowy bush, a log pile

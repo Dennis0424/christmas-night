@@ -278,10 +278,12 @@ function sledRun() {
     const pts = [[-0.25, 0], [run + 0.3, 0], [run + 0.3, h + 0.5]]; for (let i = 1; i <= 16; i++) { const t = 1 - i / 16; pts.push([run * t, lip(t)]); } pts.push([-0.25, 0.4]);
     const lean = new THREE.Group(); lean.position.x = side * (w / 2 + 0.02); lean.rotation.z = -side * 0.3; g.add(lean);
     const F = new THREE.Group(); F.rotation.y = Math.PI / 2; lean.add(F); const pv = new THREE.Group(); F.add(pv);
-    pv.add(makeCard(pts, { ...print, seed: print.seed + side + 3, back: 'mirror', paint: (P) => { P.gradient('#e3e9f5', '#a9b7d8', 0); P.felt(0.5);
-      P.layer((g2) => { g2.beginPath(); g2.moveTo(-0.3, 0.1); for (let i = 0; i <= 16; i++) { const t = i / 16; g2.lineTo(run * t, lip(t) - 0.28); } g2.lineTo(run + 0.4, h + 0.2); g2.lineTo(run + 0.4, -0.2); g2.lineTo(-0.3, -0.2); g2.closePath(); g2.fill(); }, '#dfe6f3', { ...SN, lip: 0.5 });
-      P.layer((g2) => { for (let i = 0; i < 9; i++) { const t = 0.08 + i * 0.11; D.ell(g2, run * t, h * t * 0.55 + 0.3, 0.35, 0.12); } }, C.snowLo, { ...SN, lip: 0.3 });
-      snowShade(P, 0.3); }, folds: ['bottom'] }));
+    // the back is printed too, mirrored to match ('mirror' samples the mirror-image point of the box, off this lopsided card)
+    const bank = (sx) => (P) => { P.gradient('#e3e9f5', '#a9b7d8', 0); P.felt(0.5);
+      P.layer((g2) => { g2.beginPath(); g2.moveTo(-0.3 * sx, 0.1); for (let i = 0; i <= 16; i++) { const t = i / 16; g2.lineTo(sx * run * t, lip(t) - 0.28); } g2.lineTo(sx * (run + 0.4), h + 0.2); g2.lineTo(sx * (run + 0.4), -0.2); g2.lineTo(-0.3 * sx, -0.2); g2.closePath(); g2.fill(); }, P2.mix('#b6c3df', C.snowHi, 0.1), { ...SN, lip: 0.5 });   // the bank in the hill's blues, under a pale crest
+      P.layer((g2) => { for (let i = 0; i < 9; i++) { const t = 0.08 + i * 0.11; D.ell(g2, sx * run * t, h * t * 0.55 + 0.3, 0.35, 0.12); } }, P2.mix('#8496c2', C.snowHi, 0.2), { ...SN, lip: 0.3 });
+      snowShade(P, 0.3); if (sx < 0) P.rim({ width: 0.06, skip: (x0, y0, x1, y1) => y0 < 0.05 && y1 < 0.05 }); };   // the front gets its cut edge from makeCard
+    pv.add(makeCard(pts, { ...print, seed: print.seed + side + 3, back: bank(-1), paint: bank(1), folds: ['bottom'] }));
     cheeks.push([pv, side]);
   }
   g.userData.follow = (p) => { const k = sm(0, 0.7, p), kc = sm(0.3, 1, p); dp.rotation.x = -Math.PI / 2 + a * k; for (const [pv, side] of cheeks) pv.rotation.x = side * (Math.PI / 2 - 0.01) * (1 - kc); };

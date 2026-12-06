@@ -75,8 +75,9 @@ const CLOUD_INK = ['#4a5488', '#66709f', '#8b94c0'];
 function cloudDesign(seed) {
   const q = P2.rng(seed), w = 12, lobes = [];
   let x = -w / 2 + 1.6; while (x < w / 2 - 1.6) { const s = 1.3 + q() * 1.2, mid = 1 - Math.abs(x) / (w / 2); lobes.push([x, 0.9 + mid * 1.2 + q() * 0.4, s * (0.75 + mid * 0.45)]); x += s * (1.0 + q() * 0.4); }
-  const layer = (k) => P2.fromDrawing((g) => { D.rect(g, -w / 2 + 0.6 + k * 0.5, 0, w - 1.2 - k, 1.1, 0.5); for (const [lx, ly, s] of lobes) D.ell(g, lx * (1 - k * 0.08), ly * (1 - k * 0.15), s * (1 - k * 0.14), s * (1 - k * 0.2)); },
-    { w: w + 4, h: 5, res: 16, simplify: 0.6, name: 'cloud' });
+  const layer = (k) => P2.fromDrawing((g) => { g.beginPath(); g.rect(-w / 2 - 2, 0, w + 4, 6); g.clip();   // a flat base: the low lobes are cut there
+    D.rect(g, -w / 2 + 0.6 + k * 0.5, 0, w - 1.2 - k, 1.1, 0.5); for (const [lx, ly, s] of lobes) D.ell(g, lx * (1 - k * 0.08), ly * (1 - k * 0.15), s * (1 - k * 0.14), s * (1 - k * 0.2)); },
+    { w: w + 4, h: 6, res: 16, simplify: 0.6, name: 'cloud' });
   return [0, 1, 2].map((k) => { const pts = layer(k), col = CLOUD_INK[k];
     const mesh = makeCard(pts, { paper: H.paper, seed: seed * 3 + k, pxPerUnit: 22, thickness: 0.06, edgeWidth: 0.07, folds: [], back: 'mirror', contact: { amount: 0 }, effects: 1,
       paint: (P) => { P.gradient(P2.shade(col, 0.1), P2.shade(col, -0.12), 0); P.felt(0.6);
