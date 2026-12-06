@@ -16,7 +16,7 @@ import * as sound from '../audio/sound.js';
 
 // The Supabase project (Project Settings > API): its URL and publishable (anon) key. Both are public by design: the
 // row-level security in supabase/wishes.sql decides what a visitor may do (read the shown wishes, add one).
-const SUPABASE_URL = '', SUPABASE_KEY = '';
+const SUPABASE_URL = 'https://qctwyzdxjujtrkswtctk.supabase.co', SUPABASE_KEY = 'sb_publishable_gYA4Alb4vv7CLkq0CSnAtg_wfhPH3sI';
 
 const SEEDS = [
   'Snow on Christmas morning', 'That Grandpa feels better soon', 'A sled faster than Tom’s', 'Peace, everywhere',
