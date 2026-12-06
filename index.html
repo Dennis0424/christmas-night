@@ -30,14 +30,23 @@
   @media (pointer: coarse) and (orientation: portrait) { .gate { display: grid; } .gate .begin { display: none; } .gate .turn { display: block; } }
   @media (max-height: 500px) { .greet { top: 10px; font-size: 24px; } }
 </style>
+<script>
+  // phones and tablets print the paper at 0.6 of the desktop scale (the harness reads ?res=): an iPhone refuses a canvas
+  // over 16.7 Mpx (the desktop ground is 23.5) and a phone has far less memory for the ~1100 printed cards
+  if (matchMedia('(pointer: coarse)').matches && !/[?&]res=/.test(location.search)) { const q = new URLSearchParams(location.search); q.set('res', '0.6'); history.replaceState(null, '', '?' + q + location.hash); }
+  // a failure while it loads is written on the card (a phone has no console to read)
+  const oops = (m) => { const g = document.getElementById('gate'); if (g && !g.dataset.ready) g.querySelector('.begin small').textContent = 'it stopped: ' + m; };
+  addEventListener('error', (e) => oops(e.message));
+  addEventListener('unhandledrejection', (e) => oops(e.reason?.message || String(e.reason)));
+</script>
 <!-- needs to be served over http (the modules import each other) and online once for three.js -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
 </head>
 <body>
 <div class="greet" id="greet">Merry Christmas</div>
 <div class="hint" id="hint">WASD walk &middot; Shift run &middot; Space jump &middot; E use &middot; F snowball &middot; C camera &middot; drag to look around</div>
-<div class="gate" id="gate"><div class="card">
-  <div class="begin"><b>Christmas Night</b><i>Tap to begin</i><small>sound on &middot; a short story, then the village is yours</small></div>
+<div class="gate on" id="gate"><div class="card">
+  <div class="begin"><b>Christmas Night</b><i>Folding the village&hellip;</i><small>a moment while the paper is printed</small></div>
   <div class="turn"><svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="#a3271f" stroke-width="2.4" stroke-linejoin="round"><rect x="14" y="4" width="18" height="38" rx="3"/><path d="M20 37h6" stroke-linecap="round"/></svg><b>Turn your phone sideways</b><small>the village needs a wide screen</small></div>
 </div></div>
 <script type="module" src="./scene.js"></script>
