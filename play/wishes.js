@@ -136,7 +136,11 @@ style.textContent = `
 .wish-form button[type=submit] { background: #a3271f; color: #f4ead6; }
 .wish-form button[type=button] { background: none; color: #4a3f5c; text-decoration: underline; }
 .wish-note { bottom: 15%; transform: translateX(-50%) rotate(-.5deg); max-width: 70vw; padding: .5em 1.2em .55em; font-style: italic; font-size: clamp(17px, 2.6vh, 28px); text-align: center; pointer-events: none; }
-.wish-note small { display: block; font-style: normal; font-variant: small-caps; letter-spacing: .1em; font-size: .55em; color: #7a5a3a; margin-top: .2em; }`;
+.wish-note small { display: block; font-style: normal; font-variant: small-caps; letter-spacing: .1em; font-size: .55em; color: #7a5a3a; margin-top: .2em; }
+@media (pointer: coarse) { .wish-note { bottom: auto; top: 16%; } }   /* clear of the stick and buttons */
+@media (pointer: coarse) and (max-height: 500px) {   /* a phone on its side: the keyboard takes the lower half, so the card sits at the top */
+  .wish-form { top: 6px; transform: translateX(-50%); padding: .5em 1.1em .6em; font-size: 14px; }
+  .wish-form p { margin-bottom: .35em; } .wish-form .wish-msg { min-height: 0; } .wish-form input { margin-bottom: .3em; } }`;
 document.head.appendChild(style);
 const form = document.createElement('form'); form.className = 'wish-form';
 form.innerHTML = `<p class="wish-title">Write a wish on a tag</p><input maxlength="${LIMIT}" placeholder="I wish…" autocomplete="off" enterkeyhint="done" aria-label="Your wish">

@@ -114,10 +114,34 @@ export function install() {
 export function begin() {
   openAll();
   O.fit(H.renderer.domElement); addEventListener('resize', () => O.fit(H.renderer.domElement));
-  if (S.mode === 'explore') return;                                          // the cue at 0 hands over
-  ui(true); for (const fn of S.storyHooks) fn();
-  const t0 = Number(Q.get('t'));
-  if (t0 > 0) { pc().restart(); pc().step(t0); pc().resume(); }
+  if (S.mode === 'story') {                                                  // in exploration the cue at 0 hands over
+    ui(true); for (const fn of S.storyHooks) fn();
+    const t0 = Number(Q.get('t'));
+    if (t0 > 0) { pc().restart(); pc().step(t0); pc().resume(); }
+    waiting = !(t0 > 0);
+  }
+  phone();
+}
+
+// ---- phones: the story waits for a tap (the sound unlocks on it, so they start together); held upright, a card asks
+// to turn the phone and the clock waits (index.html's .gate). Full screen where the browser allows it (not iPhone).
+const upright = matchMedia('(pointer: coarse) and (orientation: portrait)');
+let waiting = false, held = false;
+const hold = (on) => { if (on === held) return; held = on; if (on) pc().step(0); else pc().resume(); };   // step: the clock stops
+function phone() {
+  const gate = document.getElementById('gate');
+  if (!gate || !matchMedia('(pointer: coarse)').matches || Q.has('capture')) { waiting = false; return; }
+  const settle = () => hold(waiting || upright.matches);
+  gate.classList.toggle('on', waiting);
+  gate.addEventListener('click', () => {
+    if (!waiting || upright.matches) return;
+    waiting = false; gate.classList.remove('on');
+    document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape'))?.catch(() => {});
+    pc().restart(); settle();
+  });
+  upright.addEventListener('change', settle);
+  addEventListener('resize', () => { if (held) pc().step(0); });            // a held frame is drawn again at the new size
+  settle();
 }
 
 /** Every step (scene.js's H.onStep). */

@@ -37,7 +37,8 @@ style.textContent = `
 .market-card.on { opacity: 1; transform: translateX(-50%) perspective(900px) rotateX(0) rotate(-.6deg); }
 .market-card canvas { width: 64px; height: 64px; }
 .market-card b { display: block; font-weight: normal; font-style: italic; font-size: clamp(17px, 2.5vh, 26px); }
-.market-card small { display: block; font-variant: small-caps; letter-spacing: .08em; font-size: clamp(11px, 1.5vh, 15px); color: #7a5a3a; }`;
+.market-card small { display: block; font-variant: small-caps; letter-spacing: .08em; font-size: clamp(11px, 1.5vh, 15px); color: #7a5a3a; }
+@media (pointer: coarse) { .market-card { bottom: auto; top: 16%; } }   /* clear of the stick and buttons */`;
 document.head.appendChild(style);
 const cardEl = document.createElement('div'); cardEl.className = 'market-card';
 cardEl.innerHTML = '<canvas width="128" height="128"></canvas><div><b></b><small></small></div>';

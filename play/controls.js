@@ -55,8 +55,8 @@ addEventListener('blur', () => held.clear());
 
 // ---- the page: the E prompt, and the touch stick and buttons --------------------------------------------------------
 const el = (css, html = '') => { const e = document.createElement('div'); e.style.cssText = css; e.innerHTML = html; document.body.appendChild(e); return e; };
-const prompt = el('position:fixed;z-index:3;left:50%;bottom:52px;transform:translateX(-50%);font:italic 17px Georgia,serif;color:#2b2233;background:#f4ead6;padding:.35em .9em .4em;border-radius:2px;box-shadow:0 2px 0 rgba(60,40,20,.3),0 6px 16px rgba(5,10,40,.45);pointer-events:none;display:none');
 const touch = matchMedia('(pointer: coarse)').matches;
+const prompt = el(`position:fixed;z-index:3;left:50%;bottom:${touch ? 104 : 52}px;transform:translateX(-50%);font:italic 17px Georgia,serif;color:#2b2233;background:#f4ead6;padding:.35em .9em .4em;border-radius:2px;box-shadow:0 2px 0 rgba(60,40,20,.3),0 6px 16px rgba(5,10,40,.45);pointer-events:none;display:none`);
 const pad = touch ? el('position:fixed;z-index:3;left:28px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(244,234,214,.25);border:2px solid rgba(244,234,214,.6);touch-action:none;display:none', '<div style="position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#f4ead6;box-shadow:0 3px 8px rgba(5,10,40,.5)"></div>') : null;
 const btns = touch ? el('position:fixed;z-index:3;right:24px;bottom:30px;display:none;gap:12px') : null;
 if (touch) {
