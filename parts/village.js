@@ -191,7 +191,7 @@ function buildSquare() {
 }
 
 // ---- the market: four wooden huts (box folds with a counter opening), the gingerbread stall and the drinks cart (cutouts) ---
-const goodsArt = {
+export const goodsArt = {   // also drawn on the market's treat cards (play/market.js)
   gingerbread: (g, x, y, s = 1) => { g.fillStyle = '#a8622f'; D.ell(g, x, y + 0.62 * s, 0.18 * s, 0.18 * s); D.ell(g, x, y + 0.28 * s, 0.2 * s, 0.26 * s); D.ell(g, x - 0.22 * s, y + 0.38 * s, 0.17 * s, 0.07 * s, 0.4); D.ell(g, x + 0.22 * s, y + 0.38 * s, 0.17 * s, 0.07 * s, -0.4);
     D.ell(g, x - 0.1 * s, y + 0.06 * s, 0.07 * s, 0.14 * s); D.ell(g, x + 0.1 * s, y + 0.06 * s, 0.07 * s, 0.14 * s); g.fillStyle = '#f4ead6'; for (const dy of [0.2, 0.34]) D.ell(g, x, y + dy * s, 0.035 * s, 0.035 * s); g.fillStyle = C.red; D.rect(g, x - 0.1 * s, y + 0.45 * s, 0.2 * s, 0.05 * s); },
   heart: (g, x, y, s = 1) => { g.fillStyle = '#a8622f'; D.ell(g, x - 0.12 * s, y + 0.2 * s, 0.16 * s, 0.16 * s); D.ell(g, x + 0.12 * s, y + 0.2 * s, 0.16 * s, 0.16 * s); D.poly(g, [[x - 0.27 * s, y + 0.16 * s], [x + 0.27 * s, y + 0.16 * s], [x, y - 0.18 * s]]);

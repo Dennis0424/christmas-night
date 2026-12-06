@@ -162,6 +162,16 @@ export function exploreIn(a, b) {
 /** Chord tones (MIDI 72-83) of the loop's bar sounding t seconds into exploration: a reward chimes on them. */
 export function loopChordAt(t) { const ch = LOOP[Math.floor(Math.max(0, t) / (LOOP_BEAT * 4)) % 16][0]; return [...new Set(ch.map((m) => 72 + (m % 12)))].sort((a, b) => a - b); }
 
+// "Deck the Halls" (traditional), as the village's carollers sing it: [midi, beats] at BEAT s a beat, 64 beats. The
+// carol bed is rendered from it, and play/carols.js accompanies it when the boy sings along.
+const DA = [[67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [60, 1], [62, 0.5], [64, 0.5], [65, 0.5], [62, 0.5], [64, 1.5], [62, 0.5], [60, 1], [59, 1], [60, 2]];
+const DB = [[48, 3], [43, 1], [48, 4], [43, 2], [48, 2], [48, 1], [43, 1], [48, 2]];
+const DBASS = [...DB, ...DB, [50, 2], [43, 2], [48, 2], [43, 2], [52, 2], [50, 2], [43, 4], [48, 3], [43, 1], [48, 4], [41, 2], [43, 2], [48, 1], [43, 1], [48, 2]];
+export const DECK = { BEAT: 0.6,
+  SOP: [...DA, ...DA, [62, 1.5], [64, 0.5], [65, 1], [62, 1], [64, 1.5], [65, 0.5], [67, 1], [62, 1], [64, 0.5], [66, 0.5], [67, 1], [69, 0.5], [71, 0.5], [72, 1], [71, 1], [69, 1], [67, 2],
+    [67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [60, 1], [69, 0.5], [69, 0.5], [69, 0.5], [69, 0.5], [67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 2]],
+  BASS: DBASS, ALTO: DBASS.map(([m, d]) => [{ 48: 55, 43: 59, 50: 57, 52: 59, 41: 57 }[m], d]) };
+
 // what sound.js's play(name, { x, y, z }) plays: a seeded pick of buffers, level, hall send, falloff (world units)
 export const VARIANTS = {
   boom:    { k: ['boom:0', 'boom:1', 'boom:2', 'boom:3'], g: 0.22, w: 0.4, r: 90 },
@@ -274,13 +284,8 @@ const SYNTH = {
   },
   // carollers far off: "Deck the Halls" for sopranos, altos and basses, 16 bars at 100 bpm (38.4 s loop, mono)
   carol(sr) {
-    const BEAT = 0.6, L = 64 * BEAT, n = Math.round(L * sr), x = new Float32Array(n + 2 * sr), r = rng(hashSeed('carol'));
-    const A = [[67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [60, 1], [62, 0.5], [64, 0.5], [65, 0.5], [62, 0.5], [64, 1.5], [62, 0.5], [60, 1], [59, 1], [60, 2]];
-    const SOP = [...A, ...A, [62, 1.5], [64, 0.5], [65, 1], [62, 1], [64, 1.5], [65, 0.5], [67, 1], [62, 1], [64, 0.5], [66, 0.5], [67, 1], [69, 0.5], [71, 0.5], [72, 1], [71, 1], [69, 1], [67, 2],
-      [67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [60, 1], [69, 0.5], [69, 0.5], [69, 0.5], [69, 0.5], [67, 1.5], [65, 0.5], [64, 1], [62, 1], [60, 2]];
-    const B = [[48, 3], [43, 1], [48, 4], [43, 2], [48, 2], [48, 1], [43, 1], [48, 2]];
-    const BASS = [...B, ...B, [50, 2], [43, 2], [48, 2], [43, 2], [52, 2], [50, 2], [43, 4], [48, 3], [43, 1], [48, 4], [41, 2], [43, 2], [48, 1], [43, 1], [48, 2]];
-    const ALTO = BASS.map(([m, d]) => [{ 48: 55, 43: 59, 50: 57, 52: 59, 41: 57 }[m], d]);
+    const { BEAT } = DECK, L = 64 * BEAT, n = Math.round(L * sr), x = new Float32Array(n + 2 * sr), r = rng(hashSeed('carol'));
+    const { SOP, BASS, ALTO } = DECK;
     const part = (notes, vowel, amp, voices) => { let b = 0; for (const [m, d] of notes) { for (let k = 0; k < voices; k++) { const f0 = midiHz(m) * (1 + (r() - 0.5) * 0.007); sing([x], sr, b * BEAT + (r() - 0.5) * 0.025, d * BEAT * 0.9, f0, vowelTable(midiHz(m), vowel), { amp, att: 0.05, rel: 0.12, vib: 0.004, vibHz: 5 + r(), seed: (r() * 1e9) | 0 }); } b += d; } };
     part(SOP, 'a', 1, 3); part(ALTO, 'o', 0.5, 2); part(BASS, 'o', 0.6, 2);
     return peakTo([apply(wrapAdd(x, n), sr, ['lp', 1700], ['lp', 1700], ['hp', 110])]);

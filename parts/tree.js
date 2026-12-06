@@ -6,7 +6,8 @@ import { cutout } from './boy.js';
 import { ZONES } from './map.js';
 
 export const TREE = ZONES.square.tree, TREE_SCALE = 2.0;   // the giant tree of the village square
-const IMG = await cutout('11-trees/fir-giant');
+export let giantTree = null;                               // its cross card (play/baubles.js hangs the boy's baubles on it)
+export const IMG = await cutout('11-trees/fir-giant');
 
 const glowMask = (img) => {                // white where the print is a warm yellow (bulbs, gold, the star), black elsewhere
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -17,7 +18,7 @@ const glowMask = (img) => {                // white where the print is a warm ye
 };
 
 export function buildTree() {
-  const height = 28, node = imageCard(IMG, { height, paper: H.paper, cross: true, back: 'mirror', glow: glowMask(IMG), glowColor: '#ffd27a' });
+  const height = 28, node = giantTree = imageCard(IMG, { height, paper: H.paper, cross: true, back: 'mirror', glow: glowMask(IMG), glowColor: '#ffd27a' });
   const h = H.popup(null, null, { node, height, x: TREE[0], z: TREE[1], yaw: Math.PI / 4, sway: 0.08, solid: 2.6 * TREE_SCALE / 1.22 });
   H.glowing(h.group); H.lamp(TREE[0] - 0.5, 10, TREE[1] + 6, 0.8, 24);
   return h;

@@ -5,9 +5,8 @@
 // Shared wishes: once SUPABASE_URL and SUPABASE_KEY are set (supabase/wishes.sql makes the table), the newest come
 // down when exploring begins and a new wish goes up. Without them, or offline, the tree holds the village's own
 // wishes and the ones written in this browser. The story always shows the village's own, so the video never changes.
-import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { imageCard } from 'papercraft/lib/paperkit-3d.js';
-import { H, THREE, TAU } from '../parts/common.js';
+import { H, THREE, crossSpots, hangOn } from '../parts/common.js';
 import { S } from '../story/director.js';
 import { interactable } from './controls.js';
 import { cutout } from '../parts/boy.js';
@@ -62,26 +61,6 @@ function write(i, text) {
   T.card.position.y = -TAG_H;                                         // it hangs from its string loop
   T.card.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   T.swing.add(T.card); T.text = text;
-}
-
-// where the tags tie on: spots on the branches (the print is solid there), spread out, none near the trunk where the
-// two planes cross. Plane A is the card's z = 0 plane, plane B its x = 0 plane (paperkit imageCard cross); with the
-// tree's yaw of 45 deg (dressing.js) A's +z face and B's -x face look south.
-function spots() {
-  const W = treeImg.naturalWidth, Hp = treeImg.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = Hp;
-  const g = c.getContext('2d'); g.drawImage(treeImg, 0, 0);
-  const a = g.getImageData(0, 0, W, Hp).data, { width: w, height: h } = wishTree.userData.card;
-  const solid = (u, y) => { const x = Math.round((0.5 + u / w) * (W - 1)), r = Math.round((1 - y / h) * (Hp - 1)); return x >= 0 && x < W && r >= 0 && r < Hp && a[(r * W + x) * 4 + 3] > 200; };
-  const rng = P2.rng(4613), out = [];
-  for (const plane of [0, 1]) {
-    const cand = [];
-    for (let u = -w / 2 + 0.6; u <= w / 2 - 0.6; u += 0.3) for (let y = h * 0.48; y <= h * 0.9; y += 0.3) if (Math.abs(u) > 0.85 && solid(u, y) && solid(u, y + 0.2)) cand.push([u, y]);
-    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-    const pick = [];
-    for (const p of cand) if (pick.length < TAGS / 2 && pick.every((q) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 0.7) > 1.25)) pick.push(p);
-    out.push(...pick.map(([u, y]) => ({ plane, u, y, phase: rng() * TAU })));
-  }
-  return out.sort((p, q) => p.u - q.u);                               // left to right as the camera sees the tree
 }
 
 // ---- reading: the camera glides from tag to tag, the wish on a paper note -----------------------------------------------
@@ -178,13 +157,7 @@ form.addEventListener('submit', async (e) => {
 });
 
 export function build() {
-  for (const s of spots()) {
-    const pivot = new THREE.Group(), swing = new THREE.Group();
-    if (s.plane === 0) pivot.position.set(s.u, s.y, 0.15);
-    else { pivot.position.set(-0.15, s.y, s.u); pivot.rotation.y = -Math.PI / 2; }
-    pivot.add(swing); wishTree.add(pivot);
-    tags.push({ pivot, swing, card: null, text: null, t0: -9, kick: -9, phase: s.phase });
-  }
+  for (const s of crossSpots(treeImg, wishTree.userData.card, { per: TAGS / 2, seed: 4613 })) tags.push({ ...hangOn(wishTree, s), card: null, text: null, t0: -9, kick: -9, phase: s.phase });   // on the branches
   SEEDS.forEach((s, i) => write(i, s));
   wishTree.updateWorldMatrix(true, false);
   const tree = wishTree.getWorldPosition(new THREE.Vector3()), [tx, tz, ty] = TAG_TABLE;

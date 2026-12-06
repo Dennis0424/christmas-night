@@ -17,7 +17,7 @@ import * as sound from '../audio/sound.js';
 const KEY = 'christmas-night.gifts.v1', N = GIFT_SPOTS.length;
 const BIG = { x: 8, z: -51, w: 3.4, h: 2.6, yaw: -0.5 };                          // the big present in the square
 // the seven closed presents of the sheet (its eighth, an open box, is left out), loaded before build() (it is synchronous)
-const ART = await Promise.all(['red', 'cream', 'blue', 'gold', 'polka', 'stripe', 'stack']
+export const ART = await Promise.all(['red', 'cream', 'blue', 'gold', 'polka', 'stripe', 'stack']
   .map(async (n) => { const i = new Image(); i.src = new URL(`../art/cutouts/gifts/${n}.png`, import.meta.url).href; await i.decode(); return i; }));
 const rr = P2.rng(5201), between = (a, b) => a + rr() * (b - a);
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -28,6 +28,7 @@ let S = null, clock = 0, life = null, sparkle = null, tagEl = null, swingT = -9;
 const gifts = [];
 const state = { found: new Array(N).fill(false), opened: false };
 const count = () => state.found.filter(Boolean).length;
+export const foundCount = count;                                  // play/giving.js: presents the boy can hand out
 function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) { o.found?.forEach((i) => { if (i < N) state.found[i] = true; }); state.opened = !!o.opened; } } catch { /* private window: nothing kept */ } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ found: state.found.flatMap((f, i) => (f ? [i] : [])), opened: state.opened })); } catch { /* not kept */ } }
 

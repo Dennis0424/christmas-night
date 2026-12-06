@@ -411,7 +411,7 @@ export function build(S) {
 function reset() {
   clock = 0; life.reset();
   for (const c of couples) c.s = c.s0;
-  for (const p of ALL) { p.walked = 0; p.gait = 0; p.flinch = -9; p.back = null; }
+  for (const p of ALL) { p.walked = 0; p.gait = 0; p.flinch = -9; p.joy = -9; p.back = null; }
   Object.assign(pup, { x: pup.home[0], z: pup.home[1], tx: pup.home[0], tz: pup.home[1], mode: 'idle', timer: 1, walked: 0, gait: 0, rng: P2.rng(99) });
   thrown.length = 0; lastFight = -1;
 }
@@ -440,6 +440,15 @@ export function hitAt(x, z, from = null) {
   if (best.kid || R() < 0.4) best.back = { at: clock + 0.75, to: from ? [from[0], from[1]] : null };
   return { x: best.x, z: best.z, top: best.top };
 }
+
+/** The resident nearest (x, z) within r (play/giving.js hands them a present), or null. */
+export function nearest(x, z, r = 2.6) {
+  let best = null, bd = r;
+  for (const p of ALL) { const d = Math.hypot(p.x - x, p.z - z) - p.r; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+/** A present: they hop and twirl with delight. */
+export function delight(p) { p.joy = clock; }
 
 // ---- every step ----------------------------------------------------------------------------------------------------
 const _v = new THREE.Vector3();
@@ -548,6 +557,7 @@ export function update(t, dt) {
     if (p.pat != null) p.body.rotation.x = 0.16 + 0.1 * Math.max(0, Math.sin(t * 5 + p.pat));
     else if (p.lean) p.body.rotation.x = 0.1 + 0.05 * Math.sin(t * 0.8 + p.x);
     if (p.flinch > clock - 0.7) { const e = (clock - p.flinch) / 0.7; p.body.rotation.x = -0.35 * Math.sin(Math.PI * e) * (1 - e * 0.5); p.body.rotation.z = 0.08 * Math.sin(e * 18) * (1 - e); }
+    if (p.joy > clock - 1.4) { const e = (clock - p.joy) / 1.4; p.body.position.y = 0.4 * Math.abs(Math.sin(e * Math.PI * 2)) * (1 - e * 0.4); p.body.rotation.y = Math.PI * 2 * ease(Math.min(1, e / 0.7)); }
     if (p.throwT != null && t - p.throwT < 0.6) p.body.rotation.x = 0.15 * Math.sin(Math.PI * (t - p.throwT) / 0.6);
     place(p);
   }

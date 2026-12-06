@@ -200,7 +200,7 @@ export function update(t) {
     offset = now - t; until = jumped ? t : Math.max(until, t); anchored = true;   // a drift re-anchor never replays
   }
   lastMode = mode; lastT = t;
-  const duck = beds(t, now), t1 = t + LOOKAHEAD;
+  const heard = beds(t, now), duck = now < quietUntil ? 0 : heard, t1 = t + LOOKAHEAD;   // a performance (perform) silences the loop
   if (mode === 'story') { for (const e of cuesIn(until, t1)) if (!(e.fw && extFireworks)) playLive(e, offset + e.t); }
   else for (const e of exploreIn(until - exploreAt, t1 - exploreAt)) playLive({ ...e, g: e.g * duck }, offset + exploreAt + e.t);
   until = t1;
@@ -223,6 +223,26 @@ export function chime() {
   if (!ctx || ctx.state !== 'running' || S?.mode !== 'explore') return false;
   loopChordAt((pc()?.time ?? 0) - exploreAt).slice(0, 3).forEach((m, i) => playLive({ k: `harp:${m}`, g: 0.06, p: (i - 1) * 0.2, w: 0.45 }, ctx.currentTime + 0.02 + i * 0.09));
   return true;
+}
+
+/** A one-off performance in exploration (play/carols.js): every { t, k, g, p, w } starts t s after its sounds are ready
+ *  (at most ~3 s); the exploration loop rests until it ends. Returns { stop(), at } (at: the pc time it began, or null). */
+let quietUntil = 0;
+export function perform(events) {
+  const mine = [], h = { at: null, stopped: false, stop() {
+    this.stopped = true; quietUntil = 0; if (!ctx) return; const now = ctx.currentTime;
+    for (const v of mine) { v.gn.gain.cancelScheduledValues(now); v.gn.gain.setTargetAtTime(0, now, 0.08); try { v.src.stop(now + 0.5); } catch { /* stopped */ } }
+  } };
+  if (!ctx || ctx.state !== 'running' || !realtime || S?.mode !== 'explore') return h;
+  const keys = [...new Set(events.map((e) => e.k))]; keys.forEach(ask);
+  (async () => {
+    for (let i = 0; i < 30 && keys.some((k) => !bufs.has(k)); i++) await new Promise((r) => setTimeout(r, 100));
+    if (h.stopped || S?.mode !== 'explore') return;
+    const t0 = ctx.currentTime + 0.1; let end = t0;
+    for (const e of events) { const b = bufs.get(e.k); if (!b) continue; const v = voice(ctx, out, b, t0 + e.t, e); mine.push(v); voices.add(v); v.src.onended = () => voices.delete(v); end = Math.max(end, t0 + e.t + b.duration); }
+    quietUntil = end; h.at = pc()?.time ?? 0;
+  })();
+  return h;
 }
 
 /** For a console check: (await import('./audio/sound.js')).stats() */
