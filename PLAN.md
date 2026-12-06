@@ -16,7 +16,7 @@ Round 1 covers the whole story and three activities: Your Christmas House, the S
 python3 -m http.server 8123        # or the launch.json entry for your session (christmas-a..f: ports 8124-8129)
 ```
 
-Open `http://localhost:<port>/`. Add these URL switches to test:
+Open `http://localhost:<port>/`. The live site is on GitHub Pages at https://dennis0424.github.io/christmas-night/, served from `main` as it is (`.nojekyll`): every push to `main` publishes. Add these URL switches to test:
 
 | Switch | Effect |
 |---|---|
