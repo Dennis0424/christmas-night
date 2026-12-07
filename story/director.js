@@ -133,7 +133,8 @@ function phone() {
   if (!gate) return;
   gate.dataset.ready = 1; gate.classList.remove('help');                    // built: the loading card's work is done
   if (!matchMedia('(pointer: coarse)').matches || Q.has('capture')) { waiting = false; gate.classList.remove('on'); return; }
-  gate.querySelector('.begin').innerHTML = '<b>Christmas Night</b><i>Tap to begin</i><small>sound on &middot; a short story, then the village is yours</small>';
+  const b = gate.querySelector('.begin'); b.innerHTML = '<b>Christmas Night</b><i>Tap to begin</i><small></small>';
+  b.querySelector('small').textContent = window.CARD?.line ? `${CARD.line} · sound on` : 'sound on · a short story, then the village is yours';
   const settle = () => hold(waiting || upright.matches);
   gate.classList.toggle('on', waiting);
   gate.addEventListener('click', () => {

@@ -15,12 +15,14 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), ease = (k) => { k 
 const add = (p, q) => [p.x + q[0], p.y + q[1], p.z + q[2]];
 const hero = () => H.hero.group.position;
 
-const MESSAGE = `<h1>Merry Christmas</h1>
-<p>To everyone who finds their way here.</p>
+// a card for someone (?to=Mei&from=Guan, index.html's CARD) names them here; plain text, so escaped into the HTML
+const { to = '', from = '' } = window.CARD || {}, esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const MESSAGE = `<h1>Merry Christmas${to ? `, ${esc(to)}` : ''}</h1>
+<p>${to ? 'This little card was folded just for you.' : 'To everyone who finds their way here.'}</p>
 <p><em>No matter where you are, how far you have travelled, or what this year has brought you, may this Christmas fill
 your heart with warmth, peace, and happiness.</em></p>
 <p>May the coming year bring you new adventures, beautiful memories, and countless reasons to smile.</p>
-<small>December 25 &middot; A little Christmas magic, just for you.</small>`;
+<small>December 25 &middot; ${from ? `With love, from ${esc(from)}` : to ? 'A little Christmas magic.' : 'A little Christmas magic, just for you.'}</small>`;
 
 const WATCH = [0.6, -34.5];                    // where he stops on the road to watch the square
 const MSG = [166, 190], FLECKS = [162.4, 194.6];

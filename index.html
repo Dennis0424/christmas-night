@@ -4,7 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas Night</title>
-<link rel="icon" href="data:,">
+<!-- the link's preview in chat apps (WhatsApp, Telegram, iMessage...): the same for every ?to= card, the host is static -->
+<meta name="description" content="A papercraft Christmas story: midnight fireworks, Santa across the moon, then a snowy village that's yours to explore.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Christmas Night">
+<meta property="og:description" content="A papercraft Christmas story: midnight fireworks, Santa across the moon, then a snowy village that's yours to explore.">
+<meta property="og:image" content="https://dennis0424.github.io/christmas-night/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a2550">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2550; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -30,6 +39,9 @@
   @media (pointer: coarse) and (orientation: portrait) { .gate { display: grid; } .gate .begin { display: none; } .gate .turn { display: block; } }
   .gate.help .begin { display: block !important; } .gate.help .turn { display: none !important; }   /* it cannot run: say so, whichever way up */
   .gate.help small { font-variant: normal; letter-spacing: 0; font-size: 14px; line-height: 1.4; max-width: 34em; margin-inline: auto; }
+  .gate button { margin-top: .8em; font: italic 16px Georgia, serif; color: #f4ead6; background: #a3271f; border: 0; border-radius: 2px; padding: .45em 1.1em;
+                 box-shadow: 0 2px 0 rgba(60,20,10,.35); cursor: pointer; }
+  .watch { position: fixed; inset: 0; z-index: 7; width: 100%; height: 100%; background: #05081a; }   /* the recorded story, when 3D cannot run */
   @media (max-height: 500px) { .greet { top: 10px; font-size: 24px; } }
 </style>
 <script>
@@ -42,6 +54,11 @@
     g.dataset.ready = 1; g.classList.add('on', 'help');
     const b = g.querySelector('.begin'); b.innerHTML = '<b>Christmas Night</b><i></i><small></small>';
     b.querySelector('i').textContent = title; b.querySelector('small').textContent = line;
+    const w = document.createElement('button'); w.textContent = 'Watch the story instead'; w.onclick = watch; b.appendChild(w);
+  };
+  const watch = () => {   // the story as recorded (3:25, 720p, its own score): for a browser that cannot run it
+    const v = Object.assign(document.createElement('video'), { src: 'christmas-night.mp4', controls: true, autoplay: true, playsInline: true, className: 'watch' });
+    document.body.appendChild(v); v.play().catch(() => {});
   };
   const noGL = () => help('Your browser has 3D graphics turned off',
     'Quit the browser completely and open the link again. Still stuck? In Chrome: Settings › System › Use graphics acceleration, then Relaunch. Or try another browser.');
@@ -49,6 +66,12 @@
   addEventListener('error', (e) => oops(e.message));
   addEventListener('unhandledrejection', (e) => oops(e.reason?.message || String(e.reason)));
   { const c = document.createElement('canvas').getContext('webgl2'); if (!c) noGL(); else c.getExtension('WEBGL_lose_context')?.loseContext(); }
+  // a card for someone: ?to=Mei&from=Guan (+ for a space). The story's message says it too (story/ch3.js)
+  window.CARD = (() => {
+    const q = new URLSearchParams(location.search), name = (k) => (q.get(k) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24);
+    const to = name('to'), from = name('from');
+    return { to, from, line: to ? `a Christmas card for ${to}${from ? `, from ${from}` : ''}` : from ? `a Christmas card from ${from}` : '' };
+  })();
 </script>
 <!-- needs to be served over http (the modules import each other) and online once for three.js -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
@@ -60,6 +83,10 @@
   <div class="begin"><b>Christmas Night</b><i>Folding the village&hellip;</i><small>a moment while the paper is printed</small></div>
   <div class="turn"><svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="#a3271f" stroke-width="2.4" stroke-linejoin="round"><rect x="14" y="4" width="18" height="38" rx="3"/><path d="M20 37h6" stroke-linecap="round"/></svg><b>Turn your phone sideways</b><small>the village needs a wide screen</small></div>
 </div></div>
+<script>
+  if (CARD.to) document.getElementById('greet').textContent = `Merry Christmas, ${CARD.to}`;
+  if (CARD.line && !document.getElementById('gate').classList.contains('help')) document.querySelector('#gate .begin small').textContent = CARD.line;
+</script>
 <script type="module" src="./scene.js"></script>
 </body>
 </html>
